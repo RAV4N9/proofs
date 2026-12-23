@@ -1,0 +1,31 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Lean
+        env:
+          VERSION: 4.37.1
+          SHA256: dd354d8f12414de3ca9c53290c70c38f4272bd6d6c9b659da24fd3438873bea1
+        run: |
+          file="$RUNNER_TEMP/lean.tar.zst"
+          curl -sSfL --retry 3 -o "$file" "https://github.com/leanprover/lean4/releases/download/v$VERSION/lean-$VERSION-linux.tar.zst"
+          echo "$SHA256  $file" | sha256sum --check
+          tar -C "$RUNNER_TEMP" --zstd -xf "$file"
+          echo "$RUNNER_TEMP/lean-$VERSION-linux/bin" >>"$GITHUB_PATH"
+      - name: Check the proofs and run the programs
+        run: ./check.sh

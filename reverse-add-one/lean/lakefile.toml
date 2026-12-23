@@ -1,0 +1,11 @@
+name = "reverse_add_one"
+defaultTargets = ["Reverse", "Tests", "Axioms"]
+
+[[lean_lib]]
+name = "Reverse"
+
+[[lean_lib]]
+name = "Tests"
+
+[[lean_lib]]
+name = "Axioms"

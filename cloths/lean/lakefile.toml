@@ -1,0 +1,15 @@
+name = "cloths"
+defaultTargets = ["Cloth", "Tests", "Axioms", "count"]
+
+[[lean_lib]]
+name = "Cloth"
+
+[[lean_lib]]
+name = "Tests"
+
+[[lean_lib]]
+name = "Axioms"
+
+[[lean_exe]]
+name = "count"
+root = "Count"

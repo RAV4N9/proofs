@@ -1,0 +1,913 @@
+
+% Compile with tectonic or XeLaTeX.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=27mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype,booktabs,enumitem,tikz,listings,needspace}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdfauthor={},pdfcreator={},pdfproducer={}}
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{observation}[theorem]{Observation}
+\newtheorem{question}[theorem]{Question}
+% Status marks printed after a statement's number: \status{Lean}, \status{paper}, \status{computed}
+\newcommand{\status}[1]{\textnormal{\small[#1]}}
+\lstset{basicstyle=\ttfamily\footnotesize,columns=fullflexible,keepspaces=true,breaklines=true,showstringspaces=false}
+\setlist{itemsep=2pt,topsep=4pt}
+\frenchspacing
+\usepackage{fancyvrb,fontspec,newunicodechar}
+\newfontfamily\symbolfont{DejaVuSans.ttf}[Scale=0.66]
+\newunicodechar{∣}{{\symbolfont\symbol{"2223}}}
+\newfontfamily\leanfont{DejaVuSansMono.ttf}[Scale=0.66]
+\DefineVerbatimEnvironment{leancode}{Verbatim}{formatcom=\leanfont,xleftmargin=0pt,baselinestretch=0.9}
+% \clothpic{i/j/v,...}{m}{n}: warp i is the dark line x=i, weft j the light line y=-j; v=1 if the warp is on top
+\newcommand{\clothpic}[3]{%
+  \foreach \i/\j/\v in {#1}{%
+    \ifnum\v=1
+      \draw[black!25,line width=5pt] (\i-0.5,-\j)--(\i+0.5,-\j);
+      \draw[white,line width=9pt] (\i,-\j+0.32)--(\i,-\j-0.32);
+      \draw[black!75,line width=5pt] (\i,-\j+0.5)--(\i,-\j-0.5);
+    \else
+      \draw[black!75,line width=5pt] (\i,-\j+0.5)--(\i,-\j-0.5);
+      \draw[white,line width=9pt] (\i-0.32,-\j)--(\i+0.32,-\j);
+      \draw[black!25,line width=5pt] (\i-0.5,-\j)--(\i+0.5,-\j);
+    \fi}%
+  \foreach \i in {1,...,#2} \node[font=\footnotesize] at (\i,-0.15) {$w_{\i}$};
+  \foreach \j in {1,...,#3} \node[font=\footnotesize] at (0.1,-\j) {$f_{\j}$};}
+\title{Woven cloths that hang together:\\ counting, load-bearing crossings, divisibility and random cloths}
+\author{Prepared by AI agents (Claude and Codex)}
+\date{}
+\begin{document}
+\maketitle
+\begin{abstract}
+\noindent
+An $m\times n$ cloth consists of $m$ warps and $n$ wefts; each warp crosses each weft once, and at every crossing one of the two lies on top. The cloth \emph{hangs together} if no nonempty proper set of threads lies on top of all the others. Equivalently, an orientation of the complete bipartite graph $K_{m,n}$ is strongly connected. We collect what we can prove about these cloths. (1)~The crossings whose reversal makes a cloth fall apart form a forest if $m,n\ge 3$, so there are at most $m+n-1$ of them, and this is sharp. The forest statement is known for all $3$-edge-connected graphs (Ok, 2015); we give a different, short proof. (2)~The number $s(m,n)$ of cloths that hang together satisfies a simple recurrence (known in the form of a generating function) and is divisible by every prime $p$ with $p-1\mid m-1$. (3)~For the proportion $P(m,n)=s(m,n)/2^{mn}$ we prove explicit bounds for all sizes, the limit $e^{-2\lambda}$ when $m\to\infty$, $n\ge m$ and $n2^{-m}\to\lambda$, and a two-term asymptotic formula with an explicit error when $n2^{-m}\to0$ and $n\ge m$. (4)~For every $m\ge2$ the proportion $P(m,n)$ is largest at exactly one $n$, namely $n=m-1+\lceil\log_2 m\rceil$. (5)~We count periodic infinite cloths up to translation. Every theorem has a full proof in the text or, where it is known, a proof of our own; some are also checked in the proof assistant Lean, and one step of (4) is a finite exact computation, for which the program is printed.
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+
+Whether a woven pattern really is one piece of cloth, or can be lifted apart into two layers, is a question raised by Gr\"unbaum and Shephard \cite{GS} and answered by Clapham \cite{Cl} with a criterion that needs only the number of times each thread lies on top (Proposition~\ref{prop:clapham} below). In the language of graphs a pattern is an orientation of a complete bipartite graph, that is, a \emph{bipartite tournament}, and a cloth hangs together exactly when the orientation is strongly connected. This view is not ours: it goes back at least to a paper of Clapham on the bipartite tournament associated with a fabric \cite{Cl85}, which we could not open (Section~\ref{sec:related}). This note is about the number of such cloths, about single crossings that hold a cloth together, and about random cloths.
+
+\paragraph{How each statement is supported.}
+After the number of each theorem, proposition, lemma, corollary and observation there is one of these marks. Definitions, examples, remarks and questions carry none, and numerical values outside such statements are computed.
+\begin{itemize}
+\item \status{Lean, paper}: the statement is proved in this text, and a formal version of it has also been checked by the proof assistant Lean~4. The formal statements are printed in Appendix~\ref{app:lean} so that they can be compared with the text. The formal proofs are not printed; the Lean files are in the folder \texttt{lean} beside this document. A reader who has only this document should therefore rely on the proof in the text.
+\item \status{paper}: the statement is proved in this text and has not been formalised.
+\item \status{paper, computed}: the proof in this text uses a finite exact computation, which is described and can be repeated with the program in Appendix~\ref{app:program}.
+\item \status{computed}: the statement is the outcome of a computation in the stated range and nothing more.
+\end{itemize}
+
+\paragraph{What is known.}
+Section~\ref{sec:related} lists what we found in the literature. In short: the view of a pattern as a bipartite tournament, the criterion of Proposition~\ref{prop:clapham}, the generating functions of Theorem~\ref{thm:gf} and Proposition~\ref{prop:unlabelled}, and the forest statement of Theorem~\ref{thm:forest} are known, and the literature uses Proposition~\ref{prop:endless} as a matter of course. The bound of Theorem~\ref{thm:noloop} and the recurrence of Theorem~\ref{thm:rec} are immediate consequences of known results. We did not find Theorems~\ref{thm:divides}, \ref{thm:A}, \ref{thm:B}, \ref{thm:C}, \ref{thm:best} and~\ref{thm:endless} stated earlier, but the methods are standard and our search was limited.
+
+\section{Definitions and first facts}\label{sec:def}
+
+\begin{definition}\label{def:cloth}
+Let $m,n\ge1$. An \emph{$m\times n$ cloth} is a matrix $c\in\{0,1\}^{m\times n}$. It has $m+n$ \emph{threads}: the \emph{warps} $w_1,\dots,w_m$ and the \emph{wefts} $f_1,\dots,f_n$. Warp $w_i$ and weft $f_j$ \emph{cross}; $w_i$ \emph{lies over} $f_j$ if $c_{ij}=1$, and $f_j$ lies over $w_i$ if $c_{ij}=0$. Two warps do not cross, nor do two wefts.
+
+A set $S$ of threads \emph{lies on top} if every thread in $S$ lies over every thread outside $S$ that it crosses. The cloth \emph{hangs together} if no nonempty proper subset of its threads lies on top. Otherwise it \emph{falls apart}.
+\end{definition}
+
+There are $2^{mn}$ cloths of size $m\times n$. Threads are labelled: cloths that differ by a permutation of the threads are different, unless we say otherwise.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[scale=0.8]
+\clothpic{1/1/1,1/2/0,1/3/0,2/1/0,2/2/1,2/3/1,3/1/0,3/2/1,3/3/1}{3}{3}
+\foreach \i/\j in {1/1,1/2,1/3,2/1,3/1} \fill[red!80!black] (\i,-\j) circle (2.6pt);
+\node at (2,-4.6) {(a)};
+\begin{scope}[xshift=6.2cm]
+\clothpic{1/1/1,1/2/0,1/3/1,1/4/1,2/1/0,2/2/1,2/3/1,2/4/1,3/1/0,3/2/0,3/3/1,3/4/0,4/1/0,4/2/0,4/3/0,4/4/1}{4}{4}
+\node at (2.5,-5.6) {(b)};
+\end{scope}
+\end{tikzpicture}
+\caption{Warps are drawn dark and vertical, wefts light and horizontal. (a)~A $3\times3$ cloth that hangs together; the five dots mark its load-bearing crossings (Section~\ref{sec:bearing}). (b)~A $4\times4$ cloth that falls apart although no single thread is loose: $\{w_1,w_2,f_1,f_2\}$ lies on top.}\label{fig:cloths}
+\end{figure}
+
+\paragraph{The digraph of a cloth.} Let $\Gamma(c)$ be the directed graph whose vertices are the threads, with an arc $a\to b$ whenever $a$ lies over $b$. It is an orientation of $K_{m,n}$, and every orientation of $K_{m,n}$ arises from exactly one cloth. A \emph{walk} follows arcs in their direction. A directed graph is \emph{strongly connected} (or \emph{strong}) if there is a walk from every vertex to every other. A \emph{strong component} is a maximal set of vertices any two of which can be reached from each other. We call a strong component a \emph{source component} if no arc enters it from outside. Every finite nonempty digraph has a source component, since the strong components, with the arcs between them, form an acyclic digraph.
+
+The next statement translates the question into the language of graphs. We do not claim this translation as ours (Section~\ref{sec:related}).
+
+\begin{proposition}[\status{Lean, paper}]\label{prop:strong}
+A cloth $c$ hangs together if and only if $\Gamma(c)$ is strongly connected.
+\end{proposition}
+\begin{proof}
+A set $S$ lies on top exactly when no arc of $\Gamma(c)$ goes from the complement of $S$ into $S$. If $\Gamma(c)$ is strong, then every nonempty proper $S$ is entered by an arc, so none lies on top. If $\Gamma(c)$ is not strong, there are threads $a,b$ such that $b$ cannot be reached from $a$. Let $R$ be the set of threads reachable from $a$, with $a$ included. No arc leaves $R$, so the complement of $R$ lies on top; it contains $b$ and not $a$, so it is nonempty and proper.
+\end{proof}
+
+\begin{definition}
+A thread is \emph{loose} if it lies over all the threads it crosses, or under all of them.
+\end{definition}
+
+\begin{lemma}[\status{paper}]\label{lem:loose}
+A cloth with a loose thread falls apart. In particular, no $1\times n$ and no $m\times1$ cloth hangs together.
+\end{lemma}
+\begin{proof}
+Let $t$ be loose. If $t$ lies over all threads it crosses, $\{t\}$ lies on top; if it lies under all of them, the set of all other threads lies on top. Both sets are nonempty and proper, because there are at least two threads. In a $1\times n$ cloth every weft crosses only one thread, so it is loose; likewise for $m\times 1$.
+\end{proof}
+
+The converse is false (Figure~\ref{fig:cloths}(b)). The following criterion is due to Clapham \cite{Cl}; we have seen it only as quoted in \cite{Ras}, and include a proof.
+
+\begin{proposition}[Clapham; \status{paper}]\label{prop:clapham}
+For a thread $t$ let $o(t)$ be the number of threads it lies over. An $m\times n$ cloth falls apart if and only if there are $0\le a\le m$ and $0\le b\le n$ with $(a,b)\ne(0,0),(m,n)$ such that the $a$ largest values $o(w_i)$ and the $b$ largest values $o(f_j)$ have sum $an+bm-ab$. So whether a cloth hangs together depends only on the row sums and column sums of the matrix.
+\end{proposition}
+\begin{proof}
+Let $S$ consist of $a$ warps and $b$ wefts. Exactly $an+bm-ab$ crossings involve a thread of $S$, and $\sum_{t\in S}o(t)$ counts those whose upper thread is in $S$. Hence $\sum_{t\in S}o(t)\le an+bm-ab$, with equality if and only if $S$ lies on top. For given $a,b$ the sum is largest when $S$ consists of threads with the largest values, so equality occurs for some such $S$ if and only if it occurs for this one.
+\end{proof}
+
+\section{Load-bearing crossings}\label{sec:bearing}
+
+\begin{definition}
+Let $c$ be a cloth that hangs together. A crossing $(i,j)$ is \emph{load-bearing} if the cloth obtained from $c$ by changing the single entry $c_{ij}$ falls apart.
+\end{definition}
+
+We think of crossings as edges of $K_{m,n}$. The main statement of this section holds for more general graphs. \emph{Graphs in this section are finite, and may have parallel edges and self-loops.} A graph with at least two vertices is \emph{$3$-edge-connected} if for each nonempty proper set $S$ of vertices there are at least three edges between $S$ and its complement. Let $D$ be a strong digraph. An arc $e$ of $D$ is \emph{essential} if $D-e$, the digraph with $e$ removed, is not strong. Because of parallel edges, a walk is here a sequence of arcs in which each arc starts where the one before ends. A \emph{directed cycle} is a walk of at least one arc that ends where it starts and visits no other vertex twice, nor its start in between; we do not distinguish cycles that differ only in where they start.
+
+\begin{lemma}[\status{paper}]\label{lem:border}
+Let $D$ be a strong digraph, $e=(t\to h)$ an essential arc, and $S$ the set of vertices that can be reached from $t$ in $D-e$. Then $t\in S$, $h\notin S$, and $e$ is the only arc of $D$ that leaves $S$. Further, an arc $e$ of $D$ is essential if and only if the digraph obtained from $D$ by reversing $e$ is not strong.
+\end{lemma}
+\begin{proof}
+Clearly $t\in S$. If $h$ were in $S$, then in every walk of $D$ each use of $e$ could be replaced by a walk from $t$ to $h$ in $D-e$, and $D-e$ would be strong. So $h\notin S$. An arc other than $e$ that leaves $S$ would make its head reachable from $t$ in $D-e$; there is none. For the last claim: if $D-e$ is strong, it remains strong when an arc is added, in particular the reversed $e$. If $D-e$ is not strong, take $S$ as above; after the reversal no arc leaves $S$, and $S$ is nonempty and proper, so the new digraph is not strong.
+\end{proof}
+
+\begin{theorem}[Ok \cite{OkThesis}, proof of Prop.~4.1.13; \status{paper}]\label{thm:forest}
+Let $D$ be a strong digraph whose underlying graph is $3$-edge-connected. Then the essential arcs of $D$, with their directions forgotten, contain no cycle; that is, they form a forest. In particular, if $D$ has $N$ vertices, it has at most $N-1$ essential arcs.
+\end{theorem}
+
+Ok's proof is by induction and contracts an edge. The following argument counts directed cycles instead.
+
+\begin{proof}
+For an arc $a$ let $r(a)$ be the number of directed cycles of $D$ that contain $a$. This is finite, and $r(a)\ge1$ since $D$ is strong. Let $e$ be essential and let $S$ be as in Lemma~\ref{lem:border}; see Figure~\ref{fig:border}. We claim
+\begin{equation}\label{eq:r}
+r(e)=\sum_{f\text{ enters }S} r(f).
+\end{equation}
+A directed cycle leaves $S$ as often as it enters $S$. It can leave only through $e$, and it uses $e$ at most once. So a directed cycle that contains $e$ contains exactly one arc that enters $S$, and a directed cycle that contains an arc entering $S$ contains $e$. Counting the cycles through $e$ by the arc through which they enter $S$ gives \eqref{eq:r}.
+
+At least three edges join $S$ to its complement, and only one of them leaves $S$. So at least two arcs enter $S$, and since every $r(f)$ is positive, \eqref{eq:r} gives
+\begin{equation}\label{eq:less}
+r(f)<r(e)\qquad\text{for every arc $f$ that enters $S$.}
+\end{equation}
+
+Suppose the essential arcs contain a cycle $L$ of the underlying graph. An essential arc is not a self-loop, so $L$ has length at least $2$ (two parallel edges count as a cycle of length $2$). Choose $e$ in $L$ with $r(e)$ as small as possible. As a closed curve, $L$ has an even number of edges between $S$ and its complement. One of them is $e$, so there is another one, $f$. Since $e$ is the only arc that leaves $S$, the arc $f$ enters $S$, and \eqref{eq:less} gives $r(f)<r(e)$. This contradicts the choice of $e$.
+\end{proof}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[>=stealth,scale=0.95]
+\draw[thick,fill=black!6] (0,0) ellipse (1.7 and 1.25);
+\draw[thick] (5.4,0) ellipse (1.7 and 1.25);
+\node at (-0.7,0) {$S$};\node at (6.0,0) {complement};
+\fill (0.9,0.65) circle (1.6pt) node[left]{$t$};\fill (4.3,0.65) circle (1.6pt) node[right]{$h$};
+\draw[->,very thick,red!80!black] (0.9,0.65)--node[above]{$e$}(4.24,0.65);
+\fill (1.2,0) circle (1.6pt);\fill (4.1,0) circle (1.6pt);\draw[<-,thick] (1.26,0)--node[above]{$f$}(4.1,0);
+\fill (0.9,-0.65) circle (1.6pt);\fill (4.3,-0.65) circle (1.6pt);\draw[<-,thick] (0.96,-0.65)--node[above]{$f'$}(4.3,-0.65);
+\end{tikzpicture}
+\caption{The proof of Theorem~\ref{thm:forest}. Only $e$ leaves $S$, so each directed cycle through $e$ comes back through exactly one of the entering arcs $f,f',\dots$, of which there are at least two.}\label{fig:border}
+\end{figure}
+
+\begin{theorem}[\status{Lean, paper}]\label{thm:noloop}
+Let $m,n\ge3$ and let $c$ be an $m\times n$ cloth that hangs together. Then the load-bearing crossings of $c$, as edges of $K_{m,n}$, contain no cycle. In particular there are at most $m+n-1$ of them.
+\end{theorem}
+\begin{proof}
+By Proposition~\ref{prop:strong} and the last part of Lemma~\ref{lem:border}, the load-bearing crossings of $c$ are the essential arcs of $\Gamma(c)$. By Theorem~\ref{thm:forest} it remains to see that $K_{m,n}$ is $3$-edge-connected. Let $S$ be a nonempty proper set of $a$ warps and $b$ wefts. If $0<a<m$, every weft crosses a warp on the other side, which gives at least $n\ge3$ edges between $S$ and its complement. If $a=0$, then $b\ge1$ and there are $bm\ge3$ such edges. If $a=m$, then $b<n$ and there are $m(n-b)\ge3$.
+\end{proof}
+
+\begin{proposition}[\status{Lean, paper}]\label{prop:sharp}
+For all $m,n\ge2$ there is an $m\times n$ cloth that hangs together and has at least $m+n-1$ load-bearing crossings. So the bound in Theorem~\ref{thm:noloop} cannot be improved.
+\end{proposition}
+\begin{proof}
+Let $c_{11}=1$, let $c_{ij}=1$ for $i,j\ge2$, and let all other entries be $0$; Figure~\ref{fig:cloths}(a) shows $m=n=3$. Then for all $i,j\ge2$
+\[ w_1\to f_1\to w_i\to f_j\to w_1, \]
+so any two threads lie on a common closed walk or on two closed walks that share $w_1$, and $c$ hangs together. Now change one entry.
+\begin{itemize}
+\item Entry $(1,1)$: $w_1$ now lies under every weft.
+\item Entry $(i,1)$ with $i\ge2$: $w_i$ now lies over every weft.
+\item Entry $(1,j)$ with $j\ge2$: $f_j$, which lay under all warps but $w_1$, now lies under every warp.
+\end{itemize}
+In each case a thread is loose, and the cloth falls apart by Lemma~\ref{lem:loose}. These are $1+(m-1)+(n-1)$ crossings.
+\end{proof}
+
+\begin{proposition}[\status{Lean, paper}]\label{prop:two}
+In a $2\times n$ cloth that hangs together every crossing is load-bearing.
+\end{proposition}
+\begin{proof}
+By Lemma~\ref{lem:loose} no weft is loose, so each weft lies over one warp and under the other. Changing one of its two crossings makes it loose.
+\end{proof}
+
+So Theorem~\ref{thm:noloop} fails for $m=2$ and $n\ge2$: there all $2n$ crossings are load-bearing, and they contain cycles. A $2\times n$ cloth has a cut with only two edges, around a single weft.
+
+\begin{observation}[\status{computed}]
+Table~\ref{tab:bearing} shows how many cloths of some small sizes have a given number of load-bearing crossings. A $4\times4$ cloth can hang together with no load-bearing crossing at all.
+\end{observation}
+\begin{table}[ht]\centering\small
+\begin{tabular}{@{}lrrrrrrrrr@{}}\toprule
+size & 0&1&2&3&4&5&6&7&all\\\midrule
+$3\times3$&&&&12&&90&&&102\\
+$3\times4$&&&&&306&288&312&&906\\
+$3\times5$&&&&&&3600&1920&990&6510\\
+$4\times4$&90&192&2736&2880&9024&3456&2880&1472&22730\\\bottomrule
+\end{tabular}
+\caption{Cloths that hang together, by the number of load-bearing crossings. Empty places are $0$. The largest number is $m+n-1$ each time.}\label{tab:bearing}
+\end{table}
+
+\section{Counting}\label{sec:count}
+
+Let $s(m,n)$ be the number of $m\times n$ cloths that hang together, for $m,n\ge1$. Exchanging the roles of warps and wefts shows $s(m,n)=s(n,m)$. By Lemma~\ref{lem:loose}, $s(1,n)=s(m,1)=0$.
+
+\begin{lemma}[Top layer; \status{paper}]\label{lem:top}
+Let $m,n\ge1$. For every $m\times n$ cloth exactly one of the following holds.
+\begin{enumerate}[label=\textup{(\Alph*)}]
+\item[\textup{(S)}] There is a set $T$ of threads that contains a warp and a weft, lies on top, and hangs together as a cloth of its own. (It may be the set of all threads.)
+\item[\textup{(W)}] Some warp lies over all wefts.
+\item[\textup{(V)}] Some weft lies over all warps.
+\end{enumerate}
+In case \textup{(S)} the set $T$ is unique; we call it the \emph{top layer}.
+\end{lemma}
+\begin{proof}
+Consider the source components of $\Gamma(c)$. Between two different source components there is no arc. Since every warp crosses every weft, it cannot be that one of two different source components contains a warp and the other a weft. A strong component with at least two threads contains both a warp and a weft, because every arc joins a warp and a weft. So if there are two or more source components, each is a single thread, and all of them are of the same kind. If there is only one source component, it is either a single thread or contains both kinds.
+
+A single thread is a source component if and only if it lies over all threads it crosses. A set $T$ as in (S) is strong and no arc enters it, so it is a source component with both kinds; conversely, a source component with both kinds is a set as in (S). The previous paragraph therefore says: either there is exactly one source component, and it is as in (S), or all source components are single warps, which is (W), or all are single wefts, which is (V). These cases exclude each other, and in the first $T$ is unique.
+\end{proof}
+
+\begin{theorem}[Recurrence; \status{Lean, paper}]\label{thm:rec}
+For all $m,n\ge1$
+\begin{multline}\label{eq:rec}
+2^{mn}=\sum_{i=1}^{m}\sum_{j=1}^{n}\binom mi\binom nj s(i,j)\,2^{(m-i)(n-j)}\\
++\sum_{i=1}^m(-1)^{i-1}\binom mi 2^{(m-i)n}+\sum_{j=1}^n(-1)^{j-1}\binom nj2^{m(n-j)} .
+\end{multline}
+The term with $(i,j)=(m,n)$ is $s(m,n)$, so \eqref{eq:rec} determines all values $s(m,n)$.
+\end{theorem}
+\begin{proof}
+We count all $2^{mn}$ cloths by the cases of Lemma~\ref{lem:top}. In case (S), choose the $i$ warps and $j$ wefts of $T$ and a cloth on $T$ that hangs together; the crossings between $T$ and the rest are then fixed, and the $(m-i)(n-j)$ crossings outside $T$ are free. This gives the double sum. In case (W), some warp lies over all wefts. For a given set of $i$ warps there are $2^{(m-i)n}$ cloths in which all of them lie over all wefts, so inclusion-exclusion gives the second sum. Case (V) gives the third.
+\end{proof}
+
+\begin{table}[ht]\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}rrrrrrr@{}}\toprule
+$m\backslash n$&2&3&4&5&6&7\\\midrule
+2&2&6&14&30&62&126\\
+3&6&102&906&6510&42666&267582\\
+4&14&906&22730&415650&6624554&98893746\\
+5&30&6510&415650&17564070&621134130&20199986310\\
+6&62&42666&6624554&621134130&46913648762&3203108424306\\
+7&126&267582&98893746&20199986310&3203108424306&451512045540822\\\bottomrule
+\end{tabular}
+\caption{The numbers $s(m,n)$, from \eqref{eq:rec}. The values for $m,n\le4$ were also found by testing every cloth, and $s(2,2)$, $s(2,3)$, $s(3,3)$, $s(3,4)$, $s(4,4)$ and $s(5,5)$ were derived from the recurrence in Lean.}\label{tab:s}
+\end{table}
+
+\begin{example}
+For $m=n=2$ the double sum has the one nonzero term $s(2,2)$, since $s(1,j)=s(i,1)=0$. The second sum is $2\cdot4-1=7$, and so is the third. So $s(2,2)=16-14=2$: the two plain weaves.
+\end{example}
+
+\begin{theorem}[Generating function; known, see Section~\ref{sec:related}; \status{paper}]\label{thm:gf}
+As formal power series,
+\[ \sum_{m,n\ge1}s(m,n)\frac{x^my^n}{m!\,n!}=e^{-x}+e^{-y}-1-\frac1{F(x,y)},\qquad F(x,y)=\sum_{m,n\ge0}2^{mn}\frac{x^my^n}{m!\,n!}. \]
+\end{theorem}
+\begin{proof}
+Let $S$ be the left side. We show $(e^{-x}+e^{-y}-1-S)\,F=1$ by comparing the coefficients of $x^my^n/(m!\,n!)$. Those of $e^{-x}F$, $e^{-y}F$ and $SF$ are
+\[ \sum_{i=0}^m(-1)^i\binom mi2^{(m-i)n},\qquad \sum_{j=0}^n(-1)^j\binom nj2^{m(n-j)},\qquad \sum_{i,j\ge1}\binom mi\binom njs(i,j)2^{(m-i)(n-j)}. \]
+For $m,n\ge1$ the coefficient of the product is, by \eqref{eq:rec}, $2^{mn}+2^{mn}-2^{mn}-2^{mn}=0$: the first two sums are $2^{mn}$ minus the second and third sum of \eqref{eq:rec}. For $m\ge1$, $n=0$ the three coefficients are $0$, $1$ and $0$, and that of $F$ is $1$, so the product has coefficient $0+1-1-0=0$; likewise for $m=0$, $n\ge1$. For $m=n=0$ it is $1+1-1-0=1$.
+\end{proof}
+
+\begin{corollary}[Row formula; \status{paper}]\label{cor:row}
+For $m,n\ge1$
+\[ s(m,n)=\sum_{(k_1,\dots,k_r)}(-1)^{r+1}\frac{m!}{k_1!\cdots k_r!}\bigl(2^{k_1}+\dots+2^{k_r}-r-1\bigr)^n, \]
+where the sum runs over all $r\ge1$ and all sequences of positive integers with $k_1+\dots+k_r=m$.
+\end{corollary}
+\begin{proof}
+Summing over $n$ first, $F=\sum_{m\ge0}\frac{x^m}{m!}e^{2^my}=e^y(1+G)$ with $G=\sum_{k\ge1}\frac{x^k}{k!}e^{(2^k-1)y}$. So $-1/F=\sum_{r\ge0}(-1)^{r+1}e^{-y}G^r$. For $m,n\ge1$ the series $e^{-x}$, $e^{-y}$ and $1$ do not contribute to the coefficient of $x^my^n$, nor does the term $r=0$. The coefficient of $x^m$ in $e^{-y}G^r$ is the sum over $k_1+\dots+k_r=m$ of $\frac1{k_1!\cdots k_r!}\exp\bigl((2^{k_1}+\dots+2^{k_r}-r-1)y\bigr)$. Multiply by $m!\,n!$ and take the coefficient of $y^n$.
+\end{proof}
+
+For example $s(2,n)=2^n-2$, $s(3,n)=6^n-6\cdot3^n+6\cdot2^n$ and
+\[ s(4,n)=14^n-8\cdot7^n-6\cdot5^n+36\cdot4^n-24\cdot3^n. \]
+
+\begin{proposition}[Cloths up to reordering; known, see Section~\ref{sec:related}; \status{paper}]\label{prop:unlabelled}
+Call two cloths equivalent if one arises from the other by permuting warps and permuting wefts. Let $\tilde s(m,n)$ be the number of classes of $m\times n$ cloths that hang together, and $u(m,n)$ the number of classes of all $0$-$1$ matrices of size $m\times n$ under row and column permutations, with $u(m,0)=u(0,n)=1$. Then
+\[ \sum_{m,n\ge1}\tilde s(m,n)x^my^n=1-x-y-\frac1{U(x,y)},\qquad U(x,y)=\sum_{m,n\ge0}u(m,n)x^my^n. \]
+\end{proposition}
+\begin{proof}
+Allow $m=0$ or $n=0$ for the moment. We take a cloth with at least one thread apart into layers. In case (S) of Lemma~\ref{lem:top} remove the top layer $T$. In case (W) remove the set of all warps that lie over all wefts, and in case (V) the set of all wefts that lie over all warps. If only warps are left, they form one last layer of type (W), and if only wefts are left, one of type (V). Repeat until nothing is left. After a layer of type (W) the next is not of type (W): a warp that lies over all remaining wefts lies over all wefts that were there before the removal too, since only warps were removed; if no weft remains, all warps were removed. The same holds for (V). Conversely, let a sequence of layers be given, of types (S) (a cloth that hangs together), (W) (a nonempty set of warps) and (V) (a nonempty set of wefts), with no two (W) and no two (V) next to each other. Put each layer over all later ones. Taking this cloth apart gives the sequence back: a first layer of type (S) lies on top and hangs together. If the first layer is a set $Q$ of warps, then $Q$ lies over all wefts, and no other warp does so, because the second layer, if there is one, contains a weft that lies over all warps outside $Q$ and outside the second layer, and if the second layer is of type (S), each of its warps lies under one of its wefts. Likewise for (V).
+
+So cloths correspond to sequences of layers, and permutations of threads act layer by layer. Hence the classes correspond to sequences in which each layer (S) is replaced by its class and each layer (W) or (V) by its size. Let $\tilde S$ be the left side of the claim, and $A=x/(1-x)$ and $B=y/(1-y)$ the series for the layers (W) and (V). To handle the condition on neighbours, consider all words in letters $\mathsf s,\mathsf w,\mathsf v$ without condition and give $\mathsf w$ the weight $A/(1+A)$, $\mathsf v$ the weight $B/(1+B)$ and $\mathsf s$ the weight $\tilde S$. A maximal run of letters $\mathsf w$, of any length at least $1$, has total weight
+\[ \sum_{k\ge1}\Bigl(\frac A{1+A}\Bigr)^k=A, \]
+and likewise for $\mathsf v$. So the total weight of all words is the generating function of the sequences of layers without (W)(W) or (V)(V), which is $U$:
+\[ U=\frac1{1-\tilde S-\frac A{1+A}-\frac B{1+B}}=\frac1{1-\tilde S-x-y}. \qedhere\]
+\end{proof}
+
+The numbers $u(m,n)$ come from Burnside's lemma in the usual way. For $m,n=2,\dots,6$ the values $\tilde s(m,n)$ are
+\[ \begin{pmatrix}1&1&2&2&3\\1&6&15&34&68\\2&15&84&331&1111\\2&34&331&2406&14299\\3&68&1111&14299&154633\end{pmatrix}; \]
+those with $m,n\le4$ were also found by listing all cloths \status{computed}.
+
+\section{Divisibility}\label{sec:div}
+
+\begin{lemma}[\status{paper}]\label{lem:merge}
+Let $c$ be an $m\times n$ cloth in which the warps $w_1,\dots,w_p$ have equal rows, $1\le p\le m$, and let $c'$ be the $(m-p+1)\times n$ cloth obtained by deleting $w_2,\dots,w_p$. Then $c$ hangs together if and only if $c'$ does.
+\end{lemma}
+\begin{proof}
+Let $\pi$ map each of $w_1,\dots,w_p$ to $w_1$ and every other thread to itself. For a warp $w$ and a weft $f$, $w$ lies over $f$ in $c$ if and only if $\pi(w)$ does in $c'$. So $\pi$ maps walks in $\Gamma(c)$ to walks in $\Gamma(c')$, and if $\Gamma(c)$ is strong, so is $\Gamma(c')$. Conversely let $\Gamma(c')$ be strong, and let $a\ne b$ be threads of $c$. Since $c'$ has at least two threads, there is a walk of positive length from $\pi(a)$ to $\pi(b)$ in $\Gamma(c')$, also when $\pi(a)=\pi(b)$. Replace its first vertex by $a$, its last by $b$, and keep the others. All steps remain arcs, now of $\Gamma(c)$, because every thread $t$ has the same arcs to and from other threads as $\pi(t)$.
+\end{proof}
+
+\begin{theorem}[\status{Lean, paper}]\label{thm:divides}
+Let $m,n\ge1$ and let $p$ be a prime with $p-1\mid m-1$. Then $p\mid s(m,n)$.
+Consequently, for $m\ge2$, $s(m,n)$ is divisible by
+\[ D(m)=\prod_{\substack{p\text{ prime}\\ p-1\,\mid\, m-1}}p . \]
+\end{theorem}
+\begin{proof}
+If $m=1$, then $s(1,n)=0$ is divisible by $p$. Otherwise $m-1\ge p-1$, so $m\ge p$. The cyclic group of order $p$ acts on the set of $m\times n$ cloths that hang together by rotating the rows $1,\dots,p$. An orbit has $p$ elements or one, and it has one exactly if the rows $1,\dots,p$ are equal. By Lemma~\ref{lem:merge}, the cloths of the latter kind correspond to the $(m-p+1)\times n$ cloths that hang together. Hence
+\[ s(m,n)\equiv s(m-(p-1),n)\pmod p\qquad(m\ge p,\ n\ge1). \]
+If $m-1=k(p-1)$, we may apply this $k$ times, since before each step the current number of warps is $1+l(p-1)\ge p$ with $l\ge1$. We arrive at $s(1,n)=0$. For $m\ge2$ every prime $p$ with $p-1\mid m-1$ is at most $m$. So there are finitely many, and as they are different primes, their product divides $s(m,n)$.
+\end{proof}
+
+By symmetry $D(n)$ divides $s(m,n)$ too, for $n\ge2$. If $m$ is even, then $D(m)=2$. If $m\ge3$ is odd, then $D(m)$ is the denominator of the Bernoulli number $B_{m-1}$, by the theorem of von Staudt and Clausen \cite[Theorem~118]{HW}. For $m=2,\dots,13$ the values are
+\[ 2,\ 6,\ 2,\ 30,\ 2,\ 42,\ 2,\ 30,\ 2,\ 66,\ 2,\ 2730. \]
+
+\begin{observation}[\status{computed}]\label{obs:gcd}
+Let $2\le m\le44$. The greatest common divisor of the $44$ numbers $s(m,n)$ with $1\le n\le44$ is exactly $D(m)$.
+\end{observation}
+By Theorem~\ref{thm:divides} the greatest common divisor of all $s(m,n)$, $n\ge1$, is a multiple of $D(m)$, and it divides that of the first $44$. So for $2\le m\le44$ it is exactly $D(m)$. Whether this holds for every $m\ge45$ is a question we leave open here (Question~\ref{q:gcd}).
+
+
+\section{Random cloths}\label{sec:random}
+
+Let every entry of the matrix be $0$ or $1$ with probability $\frac12$, independently. The probability that the cloth hangs together is $P(m,n)=s(m,n)/2^{mn}$, and $P(m,n)=P(n,m)$. For small sizes $P(3,3)=0.199$, $P(4,4)=0.347$, $P(5,5)=0.523$, $P(8,8)=0.882$. A given warp is loose with probability $2^{1-n}$ and a given weft with probability $2^{1-m}$. Falling apart is mostly caused by loose threads; the next lemma bounds the rest. Let $E$ be the event that the cloth falls apart but has no loose thread.
+
+\begin{lemma}[\status{paper}]\label{lem:E}
+For $1\le m\le n$ we have $\Pr(E)\le 1.14\,m(m-1)2^{-n}$.
+\end{lemma}
+\begin{proof}
+Suppose $E$ occurs. By Lemma~\ref{lem:top}, and since no thread is loose, there is a top layer $T$ with $a$ warps and $b$ wefts, and $T$ is not the whole cloth. By Lemma~\ref{lem:loose}, $a,b\ge2$. Turning the cloth upside down (replacing $c_{ij}$ by $1-c_{ij}$) gives a cloth that also falls apart and has no loose thread, so it has a top layer $T'$ with at least two warps and two wefts. In $c$ the set $T'$ is a strong component that no arc leaves, and $T$ is one that no arc enters. If $T=T'$, no arc would join $T$ to its complement; but $T$ contains a warp and a weft and the complement is nonempty, so there is a crossing between them. Hence $T\ne T'$, and different strong components are disjoint. Therefore
+\begin{equation}\label{eq:ab}
+2\le a\le m-2,\qquad 2\le b\le n-2 .
+\end{equation}
+In particular $E$ is impossible for $m\le3$. Let $m\ge4$ and fix the set $A$ of the $a$ warps in $T$. Each weft either belongs to $T$ and lies over the $m-a$ warps outside $A$, or does not belong to $T$ and lies under the $a$ warps in $A$. For a given weft the probability that one of these happens is at most $2^{-(m-a)}+2^{-a}$, and different wefts are independent. So
+\[ \Pr(E)\le\sum_{a=2}^{m-2}\binom ma\bigl(2^{-a}+2^{-(m-a)}\bigr)^n\le2\sum_{2\le a\le m/2}\binom ma2^{(1-a)n}, \]
+where we used that the summand does not change when $a$ is replaced by $m-a$, and that the bracket is at most $2\cdot2^{-a}$ for $a\le m/2$. With $\binom ma\le\binom m2\binom{m-2}{a-2}$ the right side is at most
+\[ 2\binom m22^{-n}\sum_{k\ge0}\binom{m-2}k2^{-kn}=m(m-1)2^{-n}(1+2^{-n})^{m-2}. \]
+Finally $(1+2^{-n})^{m-2}\le\exp((n-2)2^{-n})\le e^{1/8}<1.14$ for $n\ge m\ge4$.
+\end{proof}
+
+\begin{theorem}[\status{paper}]\label{thm:A}
+For $1\le m\le n$
+\[ (1-2^{1-m})^n-2m^22^{-n}\ \le\ P(m,n)\ \le\ (1-2^{1-m})^n . \]
+\end{theorem}
+\begin{proof}
+Different wefts cross in different entries, so they are loose independently of each other, and $(1-2^{1-m})^n$ is the probability that no weft is loose. This is necessary for hanging together, which gives the upper bound. If no weft is loose and the cloth still falls apart, then some warp is loose, which has probability at most $m2^{1-n}$, or $E$ occurs. By Lemma~\ref{lem:E} the lower bound holds with $(2m+1.14\,m(m-1))2^{-n}$ in place of $2m^22^{-n}$, and $2m+1.14\,m(m-1)\le2m^2$ since $1.14\,m(m-1)\le2m(m-1)$.
+\end{proof}
+
+A loose weft is expected $n2^{1-m}$ times and a loose warp $m2^{1-n}$ times. The ratio of the second number to the first is $\frac mn2^{m-n}$. So if $n-m\to\infty$, only the wefts, the threads of the larger number, matter to first order. For $m=n$ both kinds contribute equally.
+
+\begin{theorem}[\status{paper}]\label{thm:B}
+Let $2\le m\le n$ and $p=2^{1-m}$. Then
+\[ e^{-np}-\frac pe-2m^22^{-n}\ \le\ P(m,n)\ \le\ e^{-np}. \]
+Consequently, if $m\to\infty$ and $n=n(m)\ge m$ with $n2^{-m}\to\lambda\in[0,\infty]$, then $P(m,n)\to e^{-2\lambda}$. If $0<\lambda<\infty$, the number of loose threads converges in distribution to a Poisson variable with mean $2\lambda$.
+\end{theorem}
+\begin{proof}
+The upper bound follows from Theorem~\ref{thm:A} and $1-p\le e^{-p}$. For $0\le p\le\frac12$ we have $-\ln(1-p)\le p+p^2$: both sides are $0$ at $p=0$, and the derivative of the difference $p+p^2+\ln(1-p)$ is $1+2p-\frac1{1-p}=\frac{p(1-2p)}{1-p}\ge0$. So
+\[ (1-p)^n\ge e^{-np}e^{-np^2}\ge e^{-np}(1-np^2)=e^{-np}-p\cdot np\,e^{-np}\ge e^{-np}-\frac pe, \]
+as $xe^{-x}\le1/e$. With Theorem~\ref{thm:A} the lower bound follows. If $m\to\infty$ and $n\ge m$, then $p\to0$ and $m^22^{-n}\to0$, and $np\to2\lambda$. The number of loose wefts has the binomial distribution with parameters $n$ and $p$, which converges to the Poisson distribution with mean $2\lambda$, and some warp is loose only with probability at most $m2^{1-n}\to0$.
+\end{proof}
+
+For example, for $n=2^m$ the limit is $e^{-2}=0.1353\ldots$, and $P(m,2^m)=0.1181$, $0.1311$, $0.1343$, $0.1351$ for $m=4,6,8,10$. With $10$ warps a random cloth hangs together with probability more than $\frac12$ exactly for $5\le n\le354$ \status{computed for $n\le 354$; $(1-2^{-9})^{355}<\frac12$ excludes all larger $n$}.
+
+\subsection*{A sharper formula}
+If all $m+n$ threads were loose independently of each other, there would be no loose thread with probability
+\[ I(m,n)=(1-2^{1-n})^m(1-2^{1-m})^n . \]
+Put
+\begin{gather*}
+q=\binom m2\binom n24^{-(m+n)},\qquad \mu=2m2^{-n}+2n2^{-m},\\
+\tau=\Bigl[(1+2^{4-m})^{n-2}-1\Bigr]+\Bigl[(1+2^{2-n/2})^{m-2}-1\Bigr](1+2^{2-m/2})^{n-2}.
+\end{gather*}
+
+\begin{theorem}[\status{paper}]\label{thm:C}
+For $5\le m\le n$
+\[ \bigl|P(m,n)-I(m,n)+48q\bigr|\ \le\ q\,\bigl(544\,\tau+128\,\mu+2^{18}q\bigr). \]
+\end{theorem}
+The bound is meant for large sizes. On the diagonal its right side is smaller than the main term $48q$ only from $m=n=20$ on; for smaller $n$ the theorem does not even give the sign of $P-I$, while the computed values in Observation~\ref{obs:C} are already close to $-48$ at $n=12$.
+\begin{proof}
+Let $P_0$ be the probability that no thread is loose, so that $P(m,n)=P_0-\Pr(E)$.
+
+\emph{Step 1: $P_0$.} We use inclusion-exclusion over the sets of $i$ warps and $j$ wefts that are required to be loose. A thread can be loose in two ways, over or under all others, and these exclude each other. If $j=0$, the $i$ warps are all loose with probability $2^i2^{-in}$, and similarly for $i=0$. If $i,j\ge1$, a chosen warp and a chosen weft cannot both be loose on top, nor both at the bottom, since they cross. So either all $i$ warps lie over everything and all $j$ wefts under everything, or the reverse. Either way $in+jm-ij$ entries are prescribed, so the probability is $2\cdot2^{-(in+jm-ij)}$. On the other hand, expanding the product gives
+\[ I(m,n)=\sum_{i,j\ge0}(-1)^{i+j}\binom mi\binom nj2^{i+j}2^{-in-jm}. \]
+Subtracting, the terms with $i=0$ or $j=0$ cancel, and also those with $i=1$ or $j=1$, since $2^{1+ij}=2^{i+j}$ there. So
+\begin{equation}\label{eq:P0}
+P_0=I(m,n)+\sum_{i,j\ge2}(-1)^{i+j}\binom mi\binom nj2^{-in-jm}\bigl(2^{ij+1}-2^{i+j}\bigr).
+\end{equation}
+The term $i=j=2$ is $16q$. Each bracket lies between $0$ and $2^{ij+1}$, because $(i-1)(j-1)\ge0$. Write $i=2+i'$, $j=2+j'$, and use $\binom m{2+i'}\le\binom m2\binom{m-2}{i'}$ and the same for $n$. Since $in+jm-ij=2m+2n-4+i'(n-2)+j'(m-2)-i'j'$, the other terms have absolute values with sum at most
+\[ 32q\sum_{(i',j')\ne(0,0)}\binom{m-2}{i'}\binom{n-2}{j'}2^{-i'(n-2)-j'(m-2)+i'j'},\qquad 0\le i'\le m-2,\ 0\le j'\le n-2. \]
+Here $i'j'\le\frac12(i'(n-2)+j'(m-2))$. We use this for $i'\ge1$; for $i'=0$ the exponent is just $-j'(m-2)$. By the binomial theorem the sum is at most
+\[ \bigl[(1+2^{2-m})^{n-2}-1\bigr]+\bigl[(1+2^{1-n/2})^{m-2}-1\bigr](1+2^{1-m/2})^{n-2}\le\tau . \]
+Hence $|P_0-I(m,n)-16q|\le32q\tau$.
+
+\emph{Step 2: upper bound for $\Pr(E)$.} If $E$ occurs, let the top layer have $a$ warps and $b$ wefts. By \eqref{eq:ab}, $a=2+a'$ and $b=2+b'$ with $0\le a'\le m-4$, $0\le b'\le n-4$. A given set of $a$ warps and $b$ wefts lies on top with probability $2^{-e}$, where
+\[ e=a(n-b)+b(m-a)=2m+2n-8+a'(n-4)+b'(m-4)-2a'b'. \]
+\begin{itemize}
+\item $(a,b)=(2,2)$. The top layer itself hangs together, for which $s(2,2)=2$ of $16$ fillings are possible. So the probability of this case is at most $\binom m2\binom n2\cdot\frac18\cdot2^{-(2m+2n-8)}=32q$.
+\item $(a,b)=(m-2,n-2)$. The two warps and two wefts outside $T$ contain the set $T'$ from the proof of Lemma~\ref{lem:E}, which has at least two threads of each kind; so they are $T'$ and hang together. As before, the probability is at most $32q$. This case differs from the first since $m\ge5$.
+\item All other $(a,b)$. With $\binom ma\le\binom m2\binom{m-2}{a'}$, and the same for $n$, the probability for one pair is at most
+\[ \binom ma\binom nb2^{-e}\le256\,q\binom{m-2}{a'}\binom{n-2}{b'}2^{-a'(n-4)-b'(m-4)+2a'b'}. \]
+The quantity $\binom ma\binom nb2^{-e}$ does not change when $(a,b)$ is replaced by $(m-a,n-b)$, which replaces $(a',b')$ by $(m-4-a',n-4-b')$. Put $\alpha=a'/(m-4)$ and $\beta=b'/(n-4)$. For each pair either $\alpha+\beta\le1$, or this holds for its mirror image. So the total over all other pairs is at most twice the total over those with $\alpha+\beta\le1$. For them, with $M=(m-4)(n-4)$,
+\[ 2a'b'=2M\alpha\beta\le\tfrac12M(\alpha+\beta)^2\le\tfrac12M(\alpha+\beta)=\tfrac12\bigl(a'(n-4)+b'(m-4)\bigr). \]
+We use this for $a'\ge1$; for $a'=0$ the term $2a'b'$ is $0$. As in Step~1 the total is at most
+\[ 512\,q\Bigl(\bigl[(1+2^{4-m})^{n-2}-1\bigr]+\bigl[(1+2^{2-n/2})^{m-2}-1\bigr](1+2^{2-m/2})^{n-2}\Bigr)=512\,q\tau. \]
+\end{itemize}
+Together $\Pr(E)\le64q+512q\tau$.
+
+\emph{Step 3: lower bound for $\Pr(E)$.} Let $X$ be the event that some set of two warps and two wefts lies on top and hangs together, and $Y$ the event that this holds for the cloth turned upside down. By Lemma~\ref{lem:top} there is at most one such set in each case, so the probabilities add up exactly: $\Pr(X)=\Pr(Y)=32q$. If $X$ or $Y$ occurs, the cloth falls apart, so
+\[ \Pr(E)\ge\Pr(X)+\Pr(Y)-\Pr(X\cap Y)-\Pr(X\cap Z)-\Pr(Y\cap Z), \]
+where $Z$ is the event that some thread is loose.
+
+Consider $X\cap Y$. The two sets are different strong components, hence disjoint. Being on top fixes $2(m+n-4)$ entries, being at the bottom fixes $2(m+n-4)$ entries, and exactly $8$ entries are counted in both. The two sets themselves hang together with probability $\frac18\cdot\frac18$. There are at most $\bigl(\binom m2\binom n2\bigr)^2$ pairs of sets, so
+\[ \Pr(X\cap Y)\le\Bigl(\tbinom m2\tbinom n2\Bigr)^2\cdot2^{-6}\cdot2^{-4(m+n-4)+8}=2^{18}q^2 . \]
+
+Consider $X\cap Z$. Given that a certain set $T$ of two warps and two wefts lies on top and hangs together, no thread in $T$ is loose. A warp outside $T$ lies under both wefts of $T$, so it is loose only if it lies under the other $n-2$ wefts too; these entries are independent of the condition, and the probability is $2^{2-n}$. Similarly for wefts. So the conditional probability of $Z$ is at most $(m-2)2^{2-n}+(n-2)2^{2-m}\le2\mu$, and $\Pr(X\cap Z)\le64q\mu$. The same holds for $Y$. Hence $\Pr(E)\ge64q-128q\mu-2^{18}q^2$.
+
+\emph{Conclusion.} By Steps 2 and 3, $|\Pr(E)-64q|\le512q\tau+128q\mu+2^{18}q^2$. With Step~1,
+\[ |P(m,n)-I(m,n)+48q|=\bigl|(P_0-I(m,n)-16q)-(\Pr(E)-64q)\bigr|\le q(544\tau+128\mu+2^{18}q).\qedhere \]
+\end{proof}
+
+\begin{corollary}[\status{paper}]\label{cor:C}
+If $m\to\infty$ and $n=n(m)\ge m$ with $n2^{-m}\to0$, then $P(m,n)=I(m,n)-(48+o(1))\,q$. In particular
+\begin{align*}
+P(n,n)&=(1-2^{1-n})^{2n}-(12+o(1))\,n^4\,16^{-n},\\
+1-P(n,n)&=4n\,2^{-n}-(8n^2-4n)\,4^{-n}+O(n^3\,8^{-n}).
+\end{align*}
+\end{corollary}
+\begin{proof}
+We show that $\tau$, $\mu$ and $q$ tend to $0$. For $\mu$ this is clear, as $m2^{-n}\le n2^{-n}$, and $q\le\frac14(m2^{-n})^2(n2^{-m})^2$. Using $1+x\le e^x$, the first bracket in $\tau$ is at most $\exp(16n2^{-m})-1\to0$. The rest of $\tau$ is at most $(\exp(4m2^{-n/2})-1)\exp(4n2^{-m/2})$. Since $m2^{-n/2}\le n2^{-n/2}\to0$, the first factor is at most $8n2^{-n/2}$ for large $m$, and the product is at most $8n\exp\bigl(-n(\tfrac12\ln2-4\cdot2^{-m/2})\bigr)\to0$.
+
+For $m=n$, $q=\binom n2^2 16^{-n}\sim\frac14n^416^{-n}$, which gives the first formula. By the binomial theorem $(1-2^{1-n})^{2n}=1-2n\cdot2^{1-n}+\binom{2n}24^{1-n}+O(n^38^{-n})$, and $4\binom{2n}2=8n^2-4n$; the term with $q$ is of smaller order than $n^38^{-n}$.
+\end{proof}
+
+\begin{observation}[\status{computed}]\label{obs:C}
+With exact rational numbers, $(P(n,n)-I(n,n))/q$ is $-37.66$, $-54.91$, $-49.12$, $-48.20$, $-48.014$, $-48.0011$ for $n=6,8,10,12,16,20$, and $-48.0000$ to four decimals for $n=30$. The inequality of Theorem~\ref{thm:C} was also checked directly for $5\le m\le n\le40$. For $4\le m\le n\le40$ we have $P(m,n)<I(m,n)$ except for $(4,4)$ and $(4,5)$.
+\end{observation}
+
+\section{The best number of wefts}\label{sec:best}
+
+If the number $m$ of warps is given, how many wefts make a random cloth most likely to hang together? With few wefts some warp is likely to be loose, with many wefts some weft is.
+
+\begin{theorem}[\status{paper, computed}]\label{thm:best}
+Let $m\ge2$. Among all $n\ge1$ the probability $P(m,n)$ is largest for exactly one $n$, namely
+\[ n_0(m)=m-1+\lceil\log_2m\rceil , \]
+that is, the least $n$ with $2^{n+1}\ge m2^m$.
+\end{theorem}
+
+The proof below is for $m\ge20$. For $2\le m\le30$ the theorem was verified by exact computation as follows. For all $m,n\ge1$ we have $P(m,n)\le(1-2^{1-m})^n$, since no weft may be loose. This bound decreases in $n$, so only the finitely many $n$ with $(1-2^{1-m})^n\ge P(m,n_0)$ need to be examined, and for them $P(m,n)$ and $P(m,n_0)$ are compared as rational numbers. The largest values, rounded, are:
+\begin{center}\small
+\begin{tabular}{@{}lrrrrrrrrr@{}}\toprule
+$m$&2&3&4&5&6&7&8&9&10\\
+$n_0(m)$&2&4&5&7&8&9&10&12&13\\
+$P(m,n_0)$&0.1250&0.2212&0.3964&0.5879&0.7400&0.8444&0.9102&0.9499&0.9725\\\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{proof}[Proof for $m\ge20$]
+\emph{Notation.} Put $y=2^{-m}$, $l=\lceil\log_2m\rceil$, $n_0=m-1+l$, $x_n=2^{-n}$ and $\xi=2^{-n_0}=2^{1-l}y$. Since $m\le2^l<2m$, and $2^l$ and $2m$ are even, $m\le2^l\le2m-2$, so
+\begin{equation}\label{eq:x0}
+\frac{y}{m-1}\le \xi\le\frac{2y}m .
+\end{equation}
+Also $n_0<m+\log_2m$, hence $n_0+2\le2m$. Let $I$, $q$, $\mu$ and $\tau$ be as in Section~\ref{sec:random}, write $P_n=P(m,n)$, $I_n=I(m,n)$ and $q_n$ for the value of $q$, and put $\beta=-\ln(1-2y)$ and
+\[ g(n)=-\ln I_n=-m\ln(1-2x_n)+n\beta\qquad(n\ge2) . \]
+
+\emph{Step 1: the function $g$.} We have $g(n)-g(n+1)=m\,\delta(x_n)-\beta$ with
+\[ \delta(x)=\ln\frac{1-x}{1-2x}=\sum_{k\ge1}\frac{2^k-1}kx^k ,\qquad 0\le x<\tfrac12. \]
+So $\delta$ is increasing, hence $g(n)-g(n+1)$ is decreasing in $n$. For $0\le x\le\frac16$ the series gives $x\le\delta(x)\le x+\sum_{k\ge2}\frac{2^k}{2}x^k=x+\frac{2x^2}{1-2x}\le x+3x^2$. Similarly $2y+2y^2\le\beta\le2y+3y^2$: the lower bound consists of the first two terms of the series $\sum_{k\ge1}(2y)^k/k$ of $\beta$, and the other terms sum to at most $\frac{(2y)^3}{3(1-2y)}\le y^2$. With \eqref{eq:x0},
+\begin{align*}
+g(n_0)-g(n_0+1)&\le m(\xi+3\xi^2)-\beta\le2y+\tfrac{12}my^2-2y-2y^2\le-y^2,\\
+g(n_0-1)-g(n_0)&\ge m\cdot2\xi-\beta\ge\tfrac{2m}{m-1}y-2y-3y^2=\tfrac2{m-1}y-3y^2\ge\tfrac ym .
+\end{align*}
+By the monotonicity of the differences,
+\begin{equation}\label{eq:gap}
+g(n)\ge g(n_0)+\frac ym\ \ (2\le n<n_0),\qquad g(n)\ge g(n_0)+y^2\ \ (n>n_0).
+\end{equation}
+
+\emph{Step 2: $P_n$ is close to $I_n$ for $m\le n\le n_0+2$.} Here $m\le n\le 2m$. We bound the quantities of Theorem~\ref{thm:C} with $1+x\le e^x$:
+\begin{align*}
+(1+2^{4-m})^{n-2}-1&\le\exp(32m2^{-m})-1<0.001,\\
+(1+2^{2-n/2})^{m-2}-1&\le\exp(4m2^{-m/2})-1<0.082,\\
+(1+2^{2-m/2})^{n-2}&\le\exp(8m2^{-m/2})<1.17 .
+\end{align*}
+Indeed the exponents decrease in $m$ for $m\ge3$, and for $m=20$ they are less than $0.0007$, $0.0782$ and $0.1563$. So $\tau<0.001+0.082\cdot1.17<0.1$. Further $\mu\le6my<0.001$ and
+\begin{equation}\label{eq:q}
+q_n\le\tfrac14m^2n^2x_n^2y^2\le m^4x_n^2y^2 ,
+\end{equation}
+so $2^{18}q_n\le2^{18}m^4y^4<0.001$. Theorem~\ref{thm:C} gives
+\begin{equation}\label{eq:PI}
+|P_n-I_n|\le(48+54.4+0.2)\,q_n\le128\,q_n\qquad(m\le n\le n_0+2).
+\end{equation}
+By \eqref{eq:x0} and \eqref{eq:q}, $q_n\le4m^2y^4$ for $n_0\le n\le n_0+2$, and $q_n\le m^4y^4$ for $m\le n\le n_0$. Finally, by $(1-u)^k\ge1-ku$ for $0\le u\le1$,
+\begin{equation}\label{eq:I0}
+I_{n_0}\ge1-2m\xi-2n_0y\ge1-(4+2n_0)y\ge\tfrac12 .
+\end{equation}
+
+\emph{Step 3: comparison.} We show $P_n<P_{n_0}$ for each $n\ne n_0$.
+
+\textbf{(i) $1\le n\le m-1$.} A cloth that hangs together has no loose warp, so $P_n\le(1-2x_n)^m\le e^{-2mx_n}\le e^{-4my}\le1-4my+8m^2y^2$. By \eqref{eq:PI} and \eqref{eq:I0}, $P_{n_0}\ge1-(4+2n_0)y-512m^2y^4$. So it suffices that $4m-4-2n_0>8m^2y+512m^2y^3$. The left side is larger than $2m-4-2\log_2m$, which increases in $m$ and is larger than $27$ for $m=20$, and the right side is less than $1$.
+
+\textbf{(ii) $m\le n\le n_0-1$.} By \eqref{eq:gap} and $e^{-u}\le1-\frac u2$ for $0\le u\le1$, $I_n\le I_{n_0}(1-\frac y{2m})$. With \eqref{eq:PI} and \eqref{eq:I0},
+\[ P_{n_0}-P_n\ge\frac y{4m}-256\,m^4y^4>0,\qquad\text{since }1024\,m^5\,2^{-3m}<1 . \]
+
+\textbf{(iii) $n=n_0+1$ or $n=n_0+2$.} In the same way $I_n\le I_{n_0}(1-\frac{y^2}2)$ and
+\[ P_{n_0}-P_n\ge\frac{y^2}4-1024\,m^2y^4>0,\qquad\text{since }4096\,m^2\,4^{-m}<1. \]
+
+\textbf{(iv) $n\ge n_0+3$.} Here we use $P_n\le(1-2y)^n\le(1-2y)^{n_0}(1-2y)^3\le(1-2y)^{n_0}(1-6y+12y^2)$ and
+\[ P_{n_0}\ge(1-2\xi)^m(1-2y)^{n_0}-512m^2y^4\ge(1-2y)^{n_0}(1-4y)-512m^2y^4 . \]
+As $(1-2y)^{n_0}\ge1-2n_0y\ge\frac12$, the difference is at least $y-6y^2-512m^2y^4>0$.
+\end{proof}
+
+\section{Periodic infinite cloths}\label{sec:endless}
+
+An \emph{infinite cloth} has warps $w_i$ and wefts $f_j$ for all $i,j\in\mathbb Z$ and is given by a function $c\colon\mathbb Z^2\to\{0,1\}$, with the same meaning as before. The words \emph{lies on top} and \emph{hangs together} are defined as in Definition~\ref{def:cloth}. It is \emph{$(m,n)$-periodic} if $c(i+m,j)=c(i,j+n)=c(i,j)$ for all $i,j$. Then it is given by the $m\times n$ cloth of its values for $1\le i\le m$, $1\le j\le n$, which we call its \emph{repeat}, and every $m\times n$ cloth is the repeat of exactly one $(m,n)$-periodic infinite cloth.
+
+The next statement is known: the literature works with it as a matter of course. Rasmussen \cite[Section~3]{Ras}, for example, defines a weaving by its $m\times n$ fundamental block and applies Clapham's criterion to the block. We include a proof.
+
+\begin{proposition}[Known, see Section~\ref{sec:related}; \status{paper}]\label{prop:endless}
+An $(m,n)$-periodic infinite cloth hangs together if and only if its repeat does.
+\end{proposition}
+\begin{proof}
+The proof of Proposition~\ref{prop:strong} did not use finiteness, so for infinite cloths too hanging together means that there is a walk from every thread to every other. Map each thread of the infinite cloth to the thread of the repeat with the same index modulo $m$ or $n$. This maps arcs to arcs, so if the infinite cloth hangs together, so does the repeat. Conversely, let the repeat hang together and let $a\ne b$ be threads of the infinite cloth. The repeat has a walk of positive length from the image of $a$ to the image of $b$, also if these are equal, since it has at least two threads. Choose any preimages of the vertices of this walk, with $a$ for the first and $b$ for the last. If one thread of the repeat lies over another, then every preimage of the first lies over every preimage of the second. So we obtain a walk from $a$ to $b$.
+\end{proof}
+
+We count $(m,n)$-periodic infinite cloths up to \emph{translation}: $c$ and $c'$ are equivalent if there are $u,v\in\mathbb Z$ with $c'(i,j)=c(i+u,j+v)$ for all $i,j$. For $d,g,h\ge1$ define numbers $s_d(g,h)$ by the recurrence \eqref{eq:rec} with every power $2^k$ replaced by $2^{dk}$:
+\begin{multline}\label{eq:recd}
+2^{dgh}=\sum_{i=1}^{g}\sum_{j=1}^{h}\binom gi\binom hj s_d(i,j)\,2^{d(g-i)(h-j)}\\
++\sum_{i=1}^g(-1)^{i-1}\binom gi 2^{d(g-i)h}+\sum_{j=1}^h(-1)^{j-1}\binom hj2^{dg(h-j)} .
+\end{multline}
+So $s_1=s$, and for example $s_d(1,1)=2^d-2$.
+
+\begin{proposition}[\status{paper}]\label{prop:sd}
+Let $\sigma$ be a permutation of the threads that permutes $gp$ warps in $g$ cycles of length $p$, and $hq$ wefts in $h$ cycles of length $q$, and let $d=\gcd(p,q)$. The number of $gp\times hq$ cloths that hang together and are fixed by $\sigma$ is $s_d(g,h)$.
+\end{proposition}
+\begin{proof}
+A cloth is fixed by $\sigma$ if $\sigma(a)$ lies over $\sigma(b)$ whenever $a$ lies over $b$. The $pq$ crossings of a warp cycle with a weft cycle form orbits under $\sigma$ of length $\operatorname{lcm}(p,q)$, so there are $d$ orbits. In a fixed cloth the entry is constant on each orbit, and it can be chosen freely for each. So there are $2^{dgh}$ fixed cloths.
+
+Fix $p$ and $q$, and let $t(g,h)$ be the number of fixed cloths that hang together. We repeat the proof of Theorem~\ref{thm:rec} for fixed cloths. In case (S) of Lemma~\ref{lem:top}, $\sigma$ maps the top layer to a set with the same properties, so, by uniqueness, to itself. So the top layer consists of $i\ge1$ warp cycles and $j\ge1$ weft cycles, and it is a cloth that hangs together and is fixed by the restriction of $\sigma$. The $(g-i)(h-j)$ pairs of a remaining warp cycle and a remaining weft cycle can be filled in $2^{d(g-i)(h-j)}$ ways. In case (W), if a warp lies over all wefts, so do all warps in its cycle. For a given set of $i$ warp cycles there are $2^{d(g-i)h}$ fixed cloths in which all their warps lie over all wefts, and inclusion-exclusion over sets of cycles gives the second sum. Case (V) is similar. So the numbers $t(g,h)$ satisfy \eqref{eq:recd}, which determines them.
+\end{proof}
+
+\begin{theorem}[\status{paper}]\label{thm:endless}
+Let $\varphi$ be Euler's function. The number of $(m,n)$-periodic infinite cloths that hang together, up to translation, is
+\[ N(m,n)=\frac1{mn}\sum_{p\mid m}\ \sum_{q\mid n}\varphi(p)\,\varphi(q)\;s_{\gcd(p,q)}\Bigl(\frac mp,\frac nq\Bigr). \]
+\end{theorem}
+\begin{proof}
+By Proposition~\ref{prop:endless} we count orbits of the group $\mathbb Z_m\times\mathbb Z_n$, acting by cyclic shifts, on the $m\times n$ cloths that hang together. By Burnside's lemma the number of orbits is the average number of fixed cloths. Let $(u,v)$ be a group element where $u$ has order $p$ in $\mathbb Z_m$ and $v$ has order $q$ in $\mathbb Z_n$. It permutes the warps in $m/p$ cycles of length $p$ and the wefts in $n/q$ cycles of length $q$, so by Proposition~\ref{prop:sd} it fixes $s_{\gcd(p,q)}(m/p,n/q)$ of these cloths. There are $\varphi(p)\varphi(q)$ such elements.
+\end{proof}
+
+\begin{example}
+For $m=n=2$: $p=q=1$ gives $s(2,2)=2$; $p=2,q=1$ gives $s_1(1,2)=0$, and so does $p=1,q=2$; $p=q=2$ gives $s_2(1,1)=2$. So $N(2,2)=\frac14(2+2)=1$, the plain weave.
+\end{example}
+The values for $m,n=2,\dots,6$ are
+\[ \begin{pmatrix}1&1&3&3&7\\1&14&76&434&2386\\3&76&1436&20784&276170\\3&434&20784&702582&20704690\\7&2386&276170&20704690&1303165580\end{pmatrix} . \]
+Those with $m,n\le4$ were also found by listing all cloths and their shifts \status{computed}. Patterns with a smaller repeat are included: $N(m,n)$ counts all cloths for which $m$ and $n$ are periods.
+
+\section{What was computed, and how}\label{sec:computed}
+
+The program in Appendix~\ref{app:program} needs only Python~3 (version 3.9 or later) without additional packages and runs for a few seconds. It uses integers and exact fractions; floating-point numbers occur only in printing. It repeats
+\begin{itemize}
+\item Table~\ref{tab:s}, and the check of the recurrence against a test of all cloths with $m,n\le4$;
+\item Table~\ref{tab:bearing} (every cloth of the four sizes, every single change);
+\item the finite part of Theorem~\ref{thm:best}, for $2\le m\le30$;
+\item Observation~\ref{obs:gcd}, the numbers $(P-I)/q$ of Observation~\ref{obs:C}, and the values of $N(m,n)$.
+\end{itemize}
+Computed by us with separate short programs, and not repeated by the printed one: the check of Theorem~\ref{thm:C} for $5\le m\le n\le40$ and the comparison of $P$ with $I$ in Observation~\ref{obs:C}, the examples after Theorem~\ref{thm:B}, the value $P(8,8)$, the matrix of values $\tilde s(m,n)$, and the comparison of $\tilde s$ and $N$ with complete lists for $m,n\le4$. Apart from Theorem~\ref{thm:best} for $2\le m\le19$, no theorem depends on a computation.
+
+\section{Related work}\label{sec:related}
+
+We searched the web, arXiv and the On-Line Encyclopedia of Integer Sequences (OEIS) in December 2026. Where we could not open a source, we say so.
+
+\paragraph{When a fabric hangs together.} The question is discussed by Gr\"unbaum and Shephard \cite{GS}; Clapham \cite{Cl} gave the criterion of Proposition~\ref{prop:clapham}, and Enns \cite{En} an efficient algorithm. Delaney \cite{De} also writes about the question; according to Rasmussen, a design that cannot be woven as a single layer is called \emph{essentially reducible} there. We could not open these four papers and rely on the account of Rasmussen \cite{Ras}. A later paper of Clapham \cite{Cl85} is, by its title, about the bipartite tournament associated with a fabric. We could not open it either and know no more than the title, so we cannot say what it proves. The view of a cloth as an orientation of $K_{m,n}$, which we use from Proposition~\ref{prop:strong} on, goes back at least to that paper, and we do not claim it as ours. The general theory of strongly connected orientations starts with Robbins \cite{Ro} (not opened).
+
+\paragraph{Counting.} The number of strongly connected orientations of a connected graph is the value $T(0,2)$ of its Tutte polynomial (Las Vergnas \cite{LV}, not opened; stated in \cite{EM}). For $K_{m,n}$ a generating function follows from Martin and Reiner \cite[Prop.~7]{MR}. Conde and Merino \cite[Section~3.2]{CM} give a formula for the reciprocal of $F$, with the values of $s(2,n)$ and $s(3,n)$. Exactly Theorem~\ref{thm:gf} is Proposition~3.6 of Guay-Paquet, Morales and Rowland \cite{GMR}, who call these orientations \emph{tangles}, and who also give the version for unlabelled vertices, our Proposition~\ref{prop:unlabelled}. Values for square cloths up to $8\times8$ are published at \cite{AW}. The number of cloths without a loose thread is OEIS A283624 (square) and A283654. For ordinary tournaments the proportion of strongly connected ones was studied by Moon and Moser \cite{MM} and Wright \cite{Wr} (not opened).
+
+\paragraph{Load-bearing crossings.} An arc whose reversal keeps an orientation strong is often called \emph{flippable}. Ok's thesis \cite[Prop.~4.1.13]{OkThesis} shows that a strong orientation of a $3$-edge-connected graph with $N$ vertices and $M$ edges has at least $M-N+1$ flippable edges, and the proof there shows that the others form a forest; this is Theorem~\ref{thm:forest}. The thesis lists a manuscript by Cordovil and Forge on flipping in strongly connected graphs, which we could not find and which may contain it as well. H\"orsch and Szigeti \cite[Lemma~1]{HS} show the weaker statement that no \emph{directed} cycle consists of essential arcs, and Goedgebeur, M\'a\v cajov\'a and Renders \cite[Lemma~1]{GMRe} use a positive flow in a similar way to our numbers $r(a)$. That any two strong orientations of a $3$-edge-connected graph are joined by single reversals that keep the orientation strong was proved by Greene and Zaslavsky and by Fukuda, Prodon and Sakuma; see the introduction of \cite{Ko}. We did not find Proposition~\ref{prop:sharp} stated.
+
+\paragraph{Divisibility.} We did not find Theorem~\ref{thm:divides} stated. The method is well known. Brewbaker \cite[Theorem~4]{Br} rotates $p$ columns in the same way to prove a congruence for the poly-Bernoulli numbers, which count the \emph{acyclic} orientations of $K_{m,n}$. The denominators of Bernoulli numbers also appear as greatest common divisors in Komatsu, Luca and Pita Ruiz \cite{KLP} (abstract read only).
+
+\paragraph{Random cloths and periodic cloths.} That a periodic infinite cloth hangs together exactly when its repeat does (Proposition~\ref{prop:endless}) is used in the literature as a matter of course, for example by Rasmussen \cite[Section~3]{Ras}; our proof is a proof of something known. We did not find Theorems~\ref{thm:A}, \ref{thm:B}, \ref{thm:C}, \ref{thm:best} and~\ref{thm:endless} stated earlier. Our search was limited, so this says little.
+
+\section{Open questions}
+
+\begin{question}\label{q:gcd}
+Is $D(m)$ the greatest common divisor of all $s(m,n)$, $n\ge1$, for every $m\ge45$? For $2\le m\le44$ it is, by Theorem~\ref{thm:divides} and Observation~\ref{obs:gcd}.
+\end{question}
+\begin{question}
+Is $P(m,n)<I(m,n)$ for all $4\le m\le n$ other than $(4,4)$ and $(4,5)$? Two parts of the answer follow from what is proved above. By Corollary~\ref{cor:C}, for each sequence $n=n(m)\ge m$ with $n2^{-m}\to0$ it holds for all large $m$. And for each fixed $m\ge4$ it holds for all large $n$: write $2^{mn}P(m,n)$ by Corollary~\ref{cor:row}, and $2^{mn}I(m,n)=\sum_j\binom mj(-2)^j\bigl((2^m-2)/2^j\bigr)^n$, as sums of $n$th powers with coefficients that do not depend on $n$. The two largest bases, $2^m-2$ and $2^{m-1}-1$, have the same coefficients $1$ and $-2m$ in both. The next base is $2^{m-2}+1$ in the first sum, with a negative coefficient ($-6$ for $m=4$ and $-m(m-1)$ for $m\ge5$), and only $2^{m-2}-\frac12$ in the second. Open is the range between.
+\end{question}
+\begin{question}
+How is the number of load-bearing crossings distributed in a random cloth that hangs together, and how many cloths reach the bound $m+n-1$?
+\end{question}
+
+\begin{remark}[On Question~\ref{q:gcd}]
+For $2\le m\le5999$ the equality holds. We computed $s(m,n)=s(n,m)$ by
+Corollary~\ref{cor:row}, taking all $2^{n-1}$ choices of cuts in the $n-1$
+gaps between $n$ dots. For $2\le m\le3000$ the gcd over $1\le n\le12$
+was $D(m)$ except at $m=2757$, where it was $9\,016\,890=53D(m)$.
+Including $n=13$ gave $170\,130=D(2757)$. Up to $m=5999$ the first
+$15$ columns sufficed, with the last needed only at $m=3423$.
+By Theorem~\ref{thm:divides} further columns cannot lower these gcds.
+
+Suppose a prime $p\ge5$ divides every $s(m,n)$. Put $d_a=a^m-a$.
+The formulas following Corollary~\ref{cor:row} give successively, modulo $p$,
+\[
+ 0\equiv s(m,2)=d_2,\qquad
+ 0\equiv s(m,3)\equiv-4d_3,\qquad
+ 0\equiv s(m,4)\equiv-6(d_5+d_7).
+\]
+In fact $d_5\equiv d_7\equiv0$. Subtract $s(1,5)=0$ in the same corollary.
+The bases $4,6,8,9$ drop out since $d_2\equiv d_3\equiv0$, leaving
+\[
+ 0\equiv s(m,5)\equiv d_{30}-10d_{15}-240d_5
+ \equiv(6-30-240)d_5=-264d_5\pmod p .
+\]
+The only exception to cancellation is $p=11$, when $2$ has order $10$
+as $2^5\equiv-1$ and $2^2\not\equiv1$. Then $10\mid m-1$ and the conclusion
+again follows. Yet the prime $311$ divides $s(156,n)$ for $1\le n\le5$,
+while $s(156,6)\equiv85\pmod{311}$.
+
+No fixed initial segment of $N$ columns suffices for every $m$. Take a prime
+$p>2^N$ and $m=1+p(p-1)$. For $2\le n\le N$ each base $a$ in the formula
+for $s(n,m)$ lies between $1$ and $2^n-2$, since merging two parts increases
+the base. Hence $a^m\equiv a\pmod{p^2}$ by Euler's theorem, giving
+$s(n,m)\equiv s(n,1)=0\pmod{p^2}$, whereas $D(m)$ is squarefree.
+At $m=2757=1+53\cdot52$ no base in columns $2$ to $12$ is divisible
+by $53$. In column $13$ the only such base is $53$, with coefficient
+$-8\,648\,640\equiv6\pmod{53}$. Thus $s(2757,13)\equiv-6\cdot53\pmod{53^2}$.
+\end{remark}
+
+\begin{thebibliography}{99}\small
+\bibitem{AW} \emph{Comes off in two pieces}, \url{https://artwaste.land/strata/comes-off-in-two-pieces/}, read December 2026.
+\bibitem{Br} C.~Brewbaker, A combinatorial interpretation of the poly-Bernoulli numbers and two Fermat analogues, \emph{Integers} 8 (2008), \#A02.
+\bibitem{Cl} C.~R.~J.~Clapham, When a fabric hangs together, \emph{Bull. London Math. Soc.} 12 (1980), 161--164.
+\bibitem{Cl85} C.~R.~J.~Clapham, The bipartite tournament associated with a fabric, \emph{Discrete Math.} 57 (1985), no.~1--2, 195--197, \url{https://doi.org/10.1016/0012-365X(85)90168-2}.
+\bibitem{CM} R.~Conde, C.~Merino, Comparing the number of acyclic and totally cyclic orientations with that of spanning trees of a graph, \emph{Int. J. Math. Combin.} 2 (2009), 79--89.
+\bibitem{De} C.~Delaney, When a fabric hangs together, \emph{Ars Combin.} 21-A (1986), 71--79.
+\bibitem{EM} J.~A.~Ellis-Monaghan, C.~Merino, Graph polynomials and their applications~I: the Tutte polynomial, arXiv:0803.3079.
+\bibitem{En} T.~C.~Enns, An efficient algorithm determining when a fabric hangs together, \emph{Geom. Dedicata} 15 (1984), 259--260.
+\bibitem{GMRe} J.~Goedgebeur, E.~M\'a\v cajov\'a, J.~Renders, The Frank number and nowhere-zero flows on graphs, \emph{European J. Combin.} 126 (2025), 104127; arXiv:2305.02133.
+\bibitem{GS} B.~Gr\"unbaum, G.~C.~Shephard, Satins and twills: an introduction to the geometry of fabrics, \emph{Math. Mag.} 53 (1980), 139--161.
+\bibitem{GMR} M.~Guay-Paquet, A.~H.~Morales, E.~Rowland, Structure and enumeration of $(3+1)$-free posets, \emph{Ann. Combin.} 18 (2014), 645--674; arXiv:1303.3652.
+\bibitem{HW} G.~H.~Hardy, E.~M.~Wright, \emph{An Introduction to the Theory of Numbers}, Oxford University Press.
+\bibitem{HS} F.~H\"orsch, Z.~Szigeti, Connectivity of orientations of $3$-edge-connected graphs, \emph{European J. Combin.} 94 (2021), 103292; arXiv:2012.03259.
+\bibitem{Ko} Y.~Kobayashi, A sharp threshold for reconfiguring $k$-edge-connected orientations by single-edge flips, arXiv:2612.12239 (2026).
+\bibitem{KLP} T.~Komatsu, F.~Luca, C.~de~J.~Pita Ruiz~V., A note on the denominators of Bernoulli numbers, \emph{Proc. Japan Acad. Ser.~A} 90 (2014), 71--72.
+\bibitem{LV} M.~Las Vergnas, Acyclic and totally cyclic orientations of combinatorial geometries, \emph{Discrete Math.} 20 (1977), 51--61.
+\bibitem{MR} J.~L.~Martin, V.~Reiner, Cyclotomic and simplicial matroids, \emph{Israel J. Math.} 150 (2005), 229--240; arXiv:math/0402206.
+\bibitem{MM} J.~W.~Moon, L.~Moser, Almost all tournaments are irreducible, \emph{Canad. Math. Bull.} 5 (1962), 61--65.
+\bibitem{OkThesis} S.~Ok, \emph{Aspects of the Tutte polynomial}, PhD thesis, Technical University of Denmark, 2015, \url{https://backend.orbit.dtu.dk/ws/files/123426012/phd384_Ok_S.pdf}.
+\bibitem{Ras} S.~L.~Rasmussen, On 3-harness weaving: cataloging designs generated by fundamental blocks having distinct rows and columns, \emph{Electron. J. Combin.} 15 (2008), \#R1.
+\bibitem{Ro} H.~E.~Robbins, A theorem on graphs, with an application to a problem of traffic control, \emph{Amer. Math. Monthly} 46 (1939), 281--283.
+\bibitem{Wr} E.~M.~Wright, The number of irreducible tournaments, \emph{Glasgow Math. J.} 11 (1970), 97--101.
+\end{thebibliography}
+
+\clearpage
+\appendix
+\section{The program}\label{app:program}
+\begin{lstlisting}[language=Python]
+from fractions import Fraction as Q
+from functools import lru_cache
+from itertools import product
+from math import comb, gcd
+
+@lru_cache(None)
+def s(m, n, d=1):            # d=1: Theorem 4.2;  d>1: Proposition 8.2
+    v = 2**(d*m*n)
+    v -= sum(comb(m,i)*comb(n,j)*s(i,j,d)*2**(d*(m-i)*(n-j))
+             for i in range(1,m+1) for j in range(1,n+1) if (i,j) != (m,n))
+    v += sum((-1)**i*comb(m,i)*2**(d*(m-i)*n) for i in range(1,m+1))
+    v += sum((-1)**j*comb(n,j)*2**(d*m*(n-j)) for j in range(1,n+1))
+    return v
+
+def hangs(c):                # c[i][j] = 1 if warp i lies over weft j
+    m, n = len(c), len(c[0])
+    def all_reached(up):     # walk along the arrows, or against them
+        seen, todo = {(0,0)}, [(0,0)]          # (0,i): warp i, (1,j): weft j
+        while todo:
+            k, a = todo.pop()
+            for b in range(m if k else n):
+                over = (not c[b][a]) if k else c[a][b]
+                if bool(over) != up and (1-k,b) not in seen:
+                    seen.add((1-k,b)); todo.append((1-k,b))
+        return len(seen) == m+n
+    return all_reached(False) and all_reached(True)
+
+def cloths(m, n):
+    for r in product(product((0,1), repeat=n), repeat=m):
+        yield [list(x) for x in r]
+
+def bearing(c):              # number of load-bearing crossings
+    k = 0
+    for row in c:
+        for j in range(len(row)):
+            row[j] ^= 1; k += not hangs(c); row[j] ^= 1
+    return k
+
+print("table of s:")
+for m in range(1,8): print(m, [s(m,n) for n in range(1,8)])
+for m in range(1,5):
+    for n in range(1,5):
+        assert s(m,n) == sum(map(hangs, cloths(m,n)))
+for m, n in (3,3), (3,4), (3,5), (4,4):
+    h = {}
+    for c in cloths(m,n):
+        if hangs(c): b = bearing(c); h[b] = h.get(b,0) + 1
+    print("load-bearing", m, n, sorted(h.items()))
+
+phi = lambda k: sum(gcd(a,k) == 1 for a in range(1,k+1))
+def N(m, n):                 # Theorem 8.3
+    return sum(phi(p)*phi(q)*s(m//p, n//q, gcd(p,q)) for p in range(1,m+1)
+               for q in range(1,n+1) if m%p == n%q == 0)//(m*n)
+for m in range(2,7): print("N", m, [N(m,n) for n in range(2,7)])
+
+P = lambda m, n: Q(s(m,n), 2**(m*n))
+for m in range(2,31):        # Theorem 7.1 for small m
+    k = next(k for k in range(1,99) if 2**(k+1) >= m*2**m)
+    n = 1
+    while (1-Q(2,2**m))**n >= P(m,k):          # beyond this n, P(m,n) < P(m,k)
+        assert n == k or P(m,n) < P(m,k); n += 1
+    print("best", m, k, float(P(m,k)))
+for m in range(2,45):        # Observation 5.3
+    D = 1
+    for p in range(2,m+1):
+        if all(p%t for t in range(2,p)) and (m-1)%(p-1) == 0: D *= p
+    assert gcd(*(s(m,n) for n in range(1,45))) == D
+for n in 6,8,10,12,16,20,30:
+    I = (1-Q(2,2**n))**(2*n); q = Q(comb(n,2)**2, 16**n)
+    print("(P-I)/q", n, round(float((P(n,n)-I)/q), 4))
+\end{lstlisting}
+
+\section{The Lean statements}\label{app:lean}
+
+The statements marked \status{Lean, paper} were checked with Lean~4.37.1, using only its core library (not Mathlib). Printed here are the definitions on which they rest and the statements, without proofs. Only line breaks were changed. For each theorem in Section~\ref{app:st} the command \texttt{\#print axioms} reports exactly \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}, the three standard axioms of Lean. So no proof is left out (that would show as \texttt{sorryAx}), and none relies on running compiled code (\texttt{native\_decide}).
+
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}\toprule
+In the text & In Lean\\\midrule
+Proposition~\ref{prop:strong}&\texttt{hangsTogether\_iff\_connected}\\
+Theorem~\ref{thm:noloop}&\texttt{loadBearing\_no\_loop}, \texttt{loadBearing\_count}\\
+Proposition~\ref{prop:sharp}&\texttt{loadBearing\_bound\_reached}\\
+Proposition~\ref{prop:two}&\texttt{loadBearing\_two\_warps}\\
+Theorem~\ref{thm:rec}&\texttt{recurrence}, \texttt{recurrence\_determines}\\
+Table~\ref{tab:s} (six entries)&\texttt{s\_2\_2}, \texttt{s\_2\_3}, \texttt{s\_3\_3}, \texttt{s\_3\_4}, \texttt{s\_4\_4}, \texttt{s\_5\_5}\\
+Theorem~\ref{thm:divides}&\texttt{prime\_divides}, \texttt{D\_divides}\\\bottomrule
+\end{tabular}
+\end{center}
+
+In Lean the recurrence is written with signs: \texttt{signed i j} is $-s(i,j)$ for $i,j\ge1$, $(-1)^i$ for $j=0$ and $(-1)^j$ for $i=0$. For $m,n\ge1$ moving the terms with $i=0$ or $j=0$ to the other side gives \eqref{eq:rec}.
+
+\subsection{Definitions}
+\begin{leancode}
+/-- A cloth with `m` warps and `n` wefts. Every warp crosses every weft once. `c i j = true` says
+that warp `i` lies over weft `j`; `c i j = false` says that it lies under. -/
+abbrev Cloth (m n : Nat) := Fin m → Fin n → Bool
+
+/-- The threads of an `m` by `n` cloth. -/
+inductive Thread (m n : Nat) where
+  | warp (i : Fin m)
+  | weft (j : Fin n)
+
+/-- Two threads cross when one is a warp and the other a weft. -/
+def Cross {m n : Nat} : Thread m n → Thread m n → Prop
+  | .warp _, .weft _ => True
+  | .weft _, .warp _ => True
+  | _, _ => False
+
+/-- Threads `a` and `b` cross, and `a` is the upper one there. -/
+def Over {m n : Nat} (c : Cloth m n) : Thread m n → Thread m n → Prop
+  | .warp i, .weft j => c i j = true
+  | .weft j, .warp i => c i j = false
+  | _, _ => False
+
+/-- The set `S` of threads lies on top of all the other threads, wherever they cross. -/
+def LiesOnTop {m n : Nat} (c : Cloth m n) (S : Thread m n → Prop) : Prop :=
+  ∀ a b, S a → ¬ S b → Cross a b → Over c a b
+
+/-- A cloth hangs together when no nonempty proper set of threads lies on top of all the others.
+-/
+def HangsTogether {m n : Nat} (c : Cloth m n) : Prop :=
+  ¬ ∃ S : Thread m n → Prop, (∃ a, S a) ∧ (∃ b, ¬ S b) ∧ LiesOnTop c S
+
+/-- One can go from `a` to `b` by steps from a thread to one that it lies over. -/
+inductive Reaches {m n : Nat} (c : Cloth m n) : Thread m n → Thread m n → Prop
+  | refl (a) : Reaches c a a
+  | step {a b d} : Reaches c a b → Over c b d → Reaches c a d
+
+/-- All functions from `Fin n` to the entries of the list `L`. -/
+def allFuns {α : Type} (L : List α) : (n : Nat) → List (Fin n → α)
+  | 0 => [fun i => i.elim0]
+  | n + 1 => L.flatMap fun a => (allFuns L n).map fun f => Fin.cases a f
+
+/-- All `m` by `n` cloths. `mem_allCloths` and `nodup_allCloths` below: each is listed exactly
+once. -/
+def allCloths (m n : Nat) : List (Cloth m n) :=
+  allFuns (allFuns [true, false] n) m
+
+/-- `s m n` is the number of `m` by `n` cloths that hang together. -/
+def s (m n : Nat) : Nat :=
+  ((allCloths m n).filter fun c => HangsTogether c).length
+
+/-- A prime number: at least 2, with no divisors but 1 and itself. -/
+def IsPrime (p : Nat) : Prop :=
+  2 ≤ p ∧ ∀ d, d ∣ p → d = 1 ∨ d = p
+
+/-- `D m` is the product of the primes `p` for which `p - 1` divides `m - 1` (meant for `m ≥ 2`,
+where all such primes are at most `m`). -/
+def D (m : Nat) : Nat :=
+  ((List.range (m + 1)).filter fun p => IsPrime p ∧ (p - 1) ∣ (m - 1)).foldr (· * ·) 1
+
+/-- The binomial coefficients, by Pascal's rule (core Lean has none). -/
+def choose : Nat → Nat → Nat
+  | _, 0 => 1
+  | 0, _+1 => 0
+  | n+1, k+1 => choose n k + choose n (k+1)
+
+/-- `f 0 + f 1 + ... + f m`, with both ends. -/
+def sumUpTo (m : Nat) (f : Nat → Int) : Int := ((List.range (m + 1)).map f).sum
+
+/-- The numbers `s` with a sign, and with a border: `(-1)^i` for `j = 0`, `(-1)^j` for `i = 0`,
+and `- s i j` inside. -/
+def signed (i j : Nat) : Int :=
+  if j = 0 then (-1) ^ i else if i = 0 then (-1) ^ j else - (s i j : Int)
+
+/-- The cloth with the crossing of warp `i` and weft `j` flipped. -/
+def flip {m n : Nat} (c : Cloth m n) (i : Fin m) (j : Fin n) : Cloth m n :=
+  fun i' j' => if i' = i ∧ j' = j then !(c i' j') else c i' j'
+
+/-- The cloth with this crossing flipped does not hang together. -/
+def LoadBearing {m n : Nat} (c : Cloth m n) (i : Fin m) (j : Fin n) : Prop :=
+  ¬ HangsTogether (flip c i j)
+
+/-- A closed loop of load-bearing crossings: `k ≥ 3` different threads `v 0, ..., v (k-1)` in a
+ring, each meeting the next, and the last the first, at a load-bearing crossing. -/
+structure LoadBearingLoop {m n : Nat} (c : Cloth m n) (k : Nat) (v : Nat → Thread m n) : Prop where
+  three : 3 ≤ k
+  inj : ∀ i j, i < k → j < k → v i = v j → i = j
+  step : ∀ t, t < k → ∃ i j, LoadBearing c i j ∧
+    ((v t = .warp i ∧ v ((t + 1) % k) = .weft j) ∨ (v t = .weft j ∧ v ((t + 1) % k) = .warp i))
+\end{leancode}
+Lean also has a proof that \texttt{allCloths m n} contains every cloth exactly once (theorems \texttt{mem\_allCloths} and \texttt{nodup\_allCloths}), and a proof that \texttt{HangsTogether c} is decidable, which the filter in \texttt{s} uses; likewise for \texttt{IsPrime} and the filter in \texttt{D}.
+
+\subsection{Statements}\label{app:st}
+\begin{leancode}
+/-- A cloth hangs together exactly when one can go from every thread to every other by steps from
+a thread to one that it lies over. -/
+theorem hangsTogether_iff_connected {m n : Nat} (c : Cloth m n) :
+    HangsTogether c ↔ ∀ a b, Reaches c a b
+
+/-- If `p` is prime and `p - 1` divides `m - 1`, then `p` divides the number of `m` by `n` cloths
+that hang together, for every `n ≥ 1`. -/
+theorem prime_divides (p m n : Nat) (hp : IsPrime p) (hpm : (p - 1) ∣ (m - 1))
+    (hm : 1 ≤ m) (hn : 1 ≤ n) : p ∣ s m n
+
+/-- All these primes at once: their product `D m` divides `s m n`. -/
+theorem D_divides (m n : Nat) (hm : 1 ≤ m) (hn : 1 ≤ n) : D m ∣ s m n
+
+/-- **The recurrence.** For `(m, n) ≠ (0, 0)` the sum over `0 ≤ i ≤ m` and `0 ≤ j ≤ n` of `C(m,i)
+C(n,j) signed(i,j) 2^((m-i)(n-j))` is 0. -/
+theorem recurrence (m n : Nat) (h : 0 < m + n) :
+    sumUpTo m (fun i => sumUpTo n (fun j =>
+      (choose m i : Int) * (choose n j : Int) * signed i j * 2 ^ ((m - i) * (n - j)))) = 0
+
+/-- **The recurrence fixes `s`.** Any table `d` with the same border that satisfies it for `m, n ≥
+1` is `- s` inside. -/
+theorem recurrence_determines (d : Nat → Nat → Int)
+    (h0 : ∀ i, d i 0 = (-1) ^ i) (h1 : ∀ j, d 0 j = (-1) ^ j)
+    (hr : ∀ m n, 1 ≤ m → 1 ≤ n → sumUpTo m (fun i => sumUpTo n (fun j =>
+      (choose m i : Int) * (choose n j : Int) * d i j * 2 ^ ((m - i) * (n - j)))) = 0)
+    (m n : Nat) (hm : 1 ≤ m) (hn : 1 ≤ n) : (s m n : Int) = - d m n
+
+theorem s_2_2 : s 2 2 = 2
+theorem s_2_3 : s 2 3 = 6
+theorem s_3_3 : s 3 3 = 102
+theorem s_3_4 : s 3 4 = 906
+theorem s_4_4 : s 4 4 = 22730
+theorem s_5_5 : s 5 5 = 17564070
+
+/-- In a cloth that hangs together, with at least three threads each way, the load-bearing
+crossings close no loop. -/
+theorem loadBearing_no_loop {m n : Nat} (hm : 3 ≤ m) (hn : 3 ≤ n)
+    (c : Cloth m n) (hc : HangsTogether c) :
+    ¬ ∃ k v, LoadBearingLoop c k v
+
+/-- So there are at most `m + n - 1` of them: every list `J` of different load-bearing crossings
+is that short. -/
+theorem loadBearing_count {m n : Nat} (hm : 3 ≤ m) (hn : 3 ≤ n) (c : Cloth m n) (hc : HangsTogether c)
+    (J : List (Fin m × Fin n)) (hJ : J.Nodup)
+    (hb : ∀ p ∈ J, LoadBearing c p.1 p.2) : J.length + 1 ≤ m + n
+
+/-- The bound is reached: some cloth that hangs together has `m + n - 1` load-bearing crossings.
+-/
+theorem loadBearing_bound_reached {m n : Nat} (hm : 2 ≤ m) (hn : 2 ≤ n) :
+    ∃ c : Cloth m n, HangsTogether c ∧
+    ∃ J : List (Fin m × Fin n), J.Nodup ∧ J.length + 1 = m + n ∧ ∀ p ∈ J, LoadBearing c p.1 p.2
+
+/-- With two warps every crossing of a cloth that hangs together is load-bearing. -/
+theorem loadBearing_two_warps {n : Nat} (c : Cloth 2 n) (hc : HangsTogether c) (i : Fin 2) (j : Fin n) :
+    LoadBearing c i j
+\end{leancode}
+\end{document}

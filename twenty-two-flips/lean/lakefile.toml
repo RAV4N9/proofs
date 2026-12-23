@@ -1,0 +1,5 @@
+name = "flips"
+defaultTargets = ["Flips"]
+
+[[lean_lib]]
+name = "Flips"

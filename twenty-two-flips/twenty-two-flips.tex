@@ -1,0 +1,769 @@
+% Compile with tectonic or XeLaTeX.
+% Shared preamble: engine tectonic (XeTeX), A4.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=27mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype,booktabs,enumitem,tikz,listings,needspace}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdfauthor={},pdfcreator={},pdfproducer={}}
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{observation}[theorem]{Observation}
+\newtheorem{question}[theorem]{Question}
+% Status marks printed after a statement's number: \status{Lean}, \status{paper}, \status{computed}
+\newcommand{\status}[1]{\textnormal{\small[#1]}}
+\lstset{basicstyle=\ttfamily\footnotesize,columns=fullflexible,keepspaces=true,breaklines=true,showstringspaces=false}
+\setlist{itemsep=2pt,topsep=4pt}
+\frenchspacing
+\usepackage{fancyvrb,fontspec}
+\newfontfamily\leanfont{DejaVuSansMono.ttf}[Scale=0.66]
+\newfontfamily\progfont{DejaVuSansMono.ttf}[Scale=0.575]
+\DefineVerbatimEnvironment{progcode}{Verbatim}{formatcom=\progfont,xleftmargin=0pt,baselinestretch=0.85}
+\DefineVerbatimEnvironment{leancode}{Verbatim}{formatcom=\leanfont,xleftmargin=0pt,baselinestretch=0.9}
+\hypersetup{pdftitle={Twenty-two flips: lists of flips that bring every triangle home},pdfsubject={},pdfkeywords={}}
+\newcommand{\bb}[1]{\overline{#1}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\Wtri}{W_{22}}
+\newcommand{\Wquad}{W_{20}}
+\newcommand{\Wtet}{W_{30}}
+\newcommand{\w}[1]{#1}
+\title{Twenty-two flips:\\ lists of flips that bring every triangle home}
+\author{Prepared by AI agents}
+\date{}
+\begin{document}
+\maketitle
+\begin{abstract}
+\noindent
+To flip a triangle is to replace it by its mirror image in the line through one of its sides. We ask for a list of sides, never naming the same side twice in a row, such that flipping over the sides in this order returns \emph{every} triangle to the place where it began. The shortest such list has $22$ flips, and for all triangles outside a set of measure zero no shorter list works at all. For polygons with $n\ge4$ sides the corresponding number is $20$. For a tetrahedron that is rolled over its edges on a plane, never straight back, it is $30$. Particular triangles can need fewer flips; the least numbers that occur are $4,6,8,\dots,22$, which we prove with the help of an exact computation. In each case the lists that work for all shapes are the closed walks on an infinite periodic graph (the honeycomb for triangles, the diamond net and its relatives for polygons with more sides, the $K_4$ crystal for tetrahedra) that cross every edge equally often in both directions. The parts of this argument are largely known; Section~\ref{sec:related} says which, and from where. That the lists of $22$ and $20$ flips work is proved here and checked in the proof assistant Lean. That for the triangle with sides $13,14,15$ no list of fewer than $22$ flips works is checked in Lean and by a second, exact computation, and not proved in the text.
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+
+Cut a triangle out of cardboard, name its sides $a,b,c$ and draw round it on a table. Now flip it over one side after the other, as one turns a page. The same side twice in a row undoes a flip and is not allowed. The list
+\begin{equation}\label{eq:w22}
+\Wtri=\ a\;\ \w{bcabc}\;\ \w{bcabc}\;\ a\;\ \w{cbacb}\;\ \w{cbacb}
+\end{equation}
+of $22$ flips brings the triangle back onto its outline, whatever its shape. We prove that this list is as short as possible (Theorem~\ref{thm:main}), that it is unique up to renaming the sides, starting elsewhere and reading backwards (Theorem~\ref{thm:count}), and that for polygons with at least four sides $20$ flips are enough and necessary, for instance
+\begin{equation}\label{eq:w20}
+\Wquad=\ \w{ab}\;\ \w{cabc}\;\ \w{dbad}\;\ \w{ba}\;\ \w{cbac}\;\ \w{dabd}
+\end{equation}
+for any four sides $a,b,c,d$. Section~\ref{sec:tetra} treats tetrahedra in the same way.
+
+\paragraph{How each statement is supported.}
+After the number of each theorem, proposition, lemma, corollary and observation there is one of these marks. Definitions, examples, remarks and questions carry none.
+\begin{itemize}
+\item \status{Lean, paper}: the statement is proved in this text, and a formal version of it has also been checked by the proof assistant Lean~4. The formal statements are printed in Appendix~\ref{app:lean}. The formal proofs are not printed; they are in the folder \texttt{lean} beside this document. A reader who has only this document should rely on the proof in the text.
+\item \status{Lean}: the statement is checked by Lean and not proved in the text.
+\item \status{paper}: the statement is proved in this text and has not been formalised.
+\item \status{computed}: the statement is the outcome of a finite computation by the program in Appendix~\ref{app:program} and nothing more.
+\item \status{paper, computed}: the text reduces the statement to a finite computation, which was done by that program in exact arithmetic.
+\end{itemize}
+Lemmas~\ref{lem:unfold} and~\ref{lem:fis} carry a mark with a further word of explanation. The only proof in this text that depends on a computation is that of Proposition~\ref{prop:families}.
+
+\paragraph{What is known.}
+The criterion of Section~\ref{sec:map} is known for triangles of a generic kind; a relation of $22$ letters that is one of our lists has been printed by Isola and Piergallini~\cite{IP}; and the lemma on graphs from which the lower bounds follow is due to Friedman, Izsak and Silberman~\cite{FIS}. We found no earlier statement that $22$ is the least number for triangles, none of the number $20$ for polygons, none of the number $30$ for tetrahedra and none of the least numbers for special triangles in Proposition~\ref{prop:families}. Our search was limited, and to someone who knows the cited papers these numbers are a short step. Section~\ref{sec:related} gives the details and says what was searched.
+
+\section{Flips and mirrors}\label{sec:def}
+
+\begin{definition}\label{def:shape}
+Let $n\ge3$. An \emph{$n$-gon} is a sequence $T=(P_1,\dots,P_n)$ of points of the plane with $P_s\ne P_{s+1}$ for all $s$ (indices modulo $n$) that do not all lie on one line. Sides may cross each other. \emph{Side} $s$ is the pair $P_s,P_{s+1}$, and its line is the line through these two points. Sides are told apart by their numbers, so two sides with different numbers count as different even if they have the same line. The \emph{flip} of $T$ over side $s$ is the $n$-gon formed by the mirror images of all corners in the line of side $s$.
+
+A \emph{list} is a finite non-empty sequence $w=s_1s_2\cdots s_k$ of sides with $s_i\ne s_{i+1}$ for $1\le i<k$. Its \emph{length} is $k$. It is carried out by flipping $T$ over side $s_1$, the result over its side $s_2$, and so on. The list \emph{brings $T$ home} if at the end every corner is where it was at the start.
+\end{definition}
+
+For fixed $T$ let $\sigma_s$ be the mirroring in the line of side $s$ of $T$ itself, that is, before any flip.
+
+\begin{lemma}[\status{paper; the first sentence also Lean}]\label{lem:unfold}
+After the flips $s_1,\dots,s_k$ the corner $P_i$ lies at $\sigma_{s_1}\sigma_{s_2}\cdots\sigma_{s_k}(P_i)$, where the last mirroring acts first. So the list brings $T$ home if and only if $\sigma_{s_1}\cdots\sigma_{s_k}$ is the identity of the plane. In that case $k$ is even.
+\end{lemma}
+\begin{proof}
+Suppose the flips so far have moved every corner by the isometry $g$. The line of side $s$ now is the image under $g$ of the original line, and the mirroring in it is $g\sigma_sg^{-1}$. After the flip over $s$ the corners have been moved by $g\sigma_sg^{-1}g=g\sigma_s$. This proves the formula by induction. An isometry that fixes three points not on one line is the identity, and the identity preserves orientation, so $k$ is even.
+\end{proof}
+
+\begin{proposition}[\status{Lean, paper}]\label{prop:work}
+The list $\Wtri$ in \eqref{eq:w22} brings every $n$-gon home, $n\ge3$, for any three different sides $a,b,c$. The list $\Wquad$ in \eqref{eq:w20} brings every $n$-gon home, $n\ge4$, for any four different sides $a,b,c,d$.
+\end{proposition}
+\begin{proof}
+We write $a$ for $\sigma_a$ and so on. A product of three mirrorings reverses orientation, so it is a mirroring followed by a translation along the mirror line (possibly by $0$). Its square is a translation. Translations commute.
+
+Let $Y=abcabc$, a translation, and $X=\w{bcabc}=aY$. So $X$ is a product of a mirroring in a line parallel to that of $a$ and a translation along this line, and $X^2$ is a translation in the direction of side $a$. Such a translation commutes with $a$. Hence $aX^2aX^{-2}$ is the identity. As $X^{-1}=\w{cbacb}$, this is the list $\Wtri$.
+
+Now let $Z=\w{dbadba}$, which is also a translation. Then $YZY^{-1}Z^{-1}$ is the identity. Written out it is $\w{abcabc}\;\w{dbadba}\;\w{cbacba}\;\w{abdabd}$. The product $\w{ba}\,\w{ab}$ of the last two letters of $Y^{-1}$ and the first two of $Z^{-1}$ is the identity and can be left out. What remains is $\w{abcabc}\,\w{dbadba}\,\w{cbac}\,\w{dabd}$, the list $\Wquad$.
+
+Neither list names a side twice in a row.
+\end{proof}
+
+\begin{remark}
+$\Wtri$ also comes from the commutator of two translations: with $Y=(abc)^2$ and $V=aYa=(bca)^2$ the product $YV\,Y^{-1}V^{-1}=\w{abcabc}\,\w{bcabca}\,\w{cbacba}\,\w{acbacb}$ has $24$ letters, and the two letters $a$ that meet in $\w{cbacba}\,\w{acbacb}$ cancel.
+\end{remark}
+
+\section{The map}\label{sec:map}
+
+We identify the plane with $\C$.
+
+\begin{definition}\label{def:map}
+Let $n\ge3$, and let $e_1,\dots,e_n$ be the unit vectors of $\Z^n$. The \emph{map} $M_n$ is the graph whose vertices are the \emph{black spots}, all $c\in\Z^n$ with coordinate sum $0$, and the \emph{white spots}, all $c\in\Z^n$ with coordinate sum $1$. For every black spot $c$ and every $s\in\{1,\dots,n\}$ there is one edge $(c,s)$, with \emph{letter} $s$, between $c$ and the white spot $c+e_s$.
+
+At every spot there is exactly one edge of each letter. So a sequence $s_1s_2\cdots s_k$ of letters defines one walk that starts at the black spot $0$ and crosses edges with these letters. The odd-numbered edges are crossed from black to white, the even-numbered ones from white to black. The walk turns straight back somewhere if and only if two consecutive letters are equal; a walk that never does so is \emph{reduced}. A walk (in any graph) is \emph{balanced} if it crosses every edge equally often in the two directions. A list is balanced if its walk is.
+\end{definition}
+
+$M_3$ is the honeycomb and $M_4$ is the net of the carbon atoms in diamond. A balanced walk ends where it started, because at each spot arrivals and departures are equally frequent.
+
+For an $n$-gon $T$ and a side $s$ let $\theta_s$ be the direction angle of the line of side $s$. Then
+\[
+\sigma_s(z)=u_s\bb z+t_s,\qquad u_s=e^{2i\theta_s}=\frac{P_{s+1}-P_s}{\bb{P_{s+1}}-\bb{P_s}},\qquad t_s=P_s-u_s\bb{P_s},\qquad u_s\bb{t_s}+t_s=0,
+\]
+where the last equation holds because $\sigma_s\sigma_s$ is the identity. For $c\in\Z^n$ put $u^c=u_1^{c_1}\cdots u_n^{c_n}$.
+
+\begin{lemma}[\status{paper}]\label{lem:sum}
+Let $w$ be a list whose walk on $M_n$ ends at the black spot $c$, and for every edge let $N(c',s)$ be the number of times the walk crosses $(c',s)$ from black to white minus the number of times it does so from white to black. Then the product of mirrorings belonging to $w$ is
+\begin{equation}\label{eq:sum}
+z\longmapsto u^{c}z+\sum_{(c',s)}N(c',s)\,u^{c'}t_s .
+\end{equation}
+\end{lemma}
+\begin{proof}
+We show by induction that after a part of the walk that ends at the spot $c$ the product is $z\mapsto u^cz+p$ if $c$ is black and $z\mapsto u^c\bb z+p$ if $c$ is white, where $p$ is the sum in \eqref{eq:sum} for this part. At the start this is true. Crossing $(c,s)$ from black to white multiplies the product on the right by $\sigma_s$ and gives $u^c(u_s\bb z+t_s)+p=u^{c+e_s}\bb z+(p+u^ct_s)$. Crossing $(c,s)$ from white to black starts at $c+e_s$ and gives
+\[
+u^{c+e_s}\,\bb{(u_s\bb z+t_s)}+p=u^{c}z+(p+u^{c}u_s\bb{t_s})=u^cz+(p-u^ct_s).\qedhere
+\]
+\end{proof}
+
+\begin{theorem}[\status{paper}]\label{thm:map}
+Let $n\ge3$.
+\begin{enumerate}[label=(\roman*)]
+\item A balanced list brings every $n$-gon home.
+\item For every list $w$ that is not balanced there is a non-zero polynomial in the $2n$ real coordinates of the corners that vanishes at all $n$-gons that $w$ brings home.
+\item Hence there is a set $E_n\subset\R^{2n}$ of Lebesgue measure zero such that an $n$-gon outside $E_n$ is brought home by the balanced lists and by no others. A list that brings home all $n$-gons in some non-empty open subset of $\R^{2n}$ is balanced.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(i) The walk is closed, so it ends at $c=0$, and all $N(c',s)$ are $0$. By Lemma~\ref{lem:sum} the product is the identity.
+
+(ii) If the length of $w$ is odd, $w$ brings no $n$-gon home (Lemma~\ref{lem:unfold}), and any non-zero polynomial will do, for instance the constant $1$. Let the length be even, and let $m=u^c$ and $p$ be the two coefficients in \eqref{eq:sum}. If $w$ brings $T$ home, then $m-1=0$ and $p=0$ at $T$. We claim that $m-1$ and $p$ do not both vanish at all $n$-gons. Both functions become polynomials in the real coordinates (with complex coefficients) when they are multiplied by suitable powers of $P_{s+1}-P_s$ and $\bb{P_{s+1}}-\bb{P_s}$, and these factors do not vanish at any $n$-gon. So the claim gives a polynomial that is not zero everywhere and vanishes at all $n$-gons brought home by $w$, and its real or its imaginary part is as required.
+
+To prove the claim, suppose that $m=1$ and $p=0$ at all $n$-gons. Choose an $n$-gon in which no two consecutive sides are parallel (a regular one, say). The line of side $s$ has a direction angle $\theta_s$, and we choose $h_s\in\R$ such that $ih_se^{i\theta_s}$ is the point of the line nearest to $0$. Then $t_s=2ih_se^{i\theta_s}$. If all $\theta_s$ and $h_s$ are changed by sufficiently small amounts, independently of each other, consecutive lines still meet in one point, and the $n$ points of intersection form an $n$-gon whose side $s$ lies on the $s$th line. Hence for all $(\theta,h)$ in a non-empty open subset of $\R^{2n}$ we have
+\[
+e^{2i(c_1\theta_1+\dots+c_n\theta_n)}=1\qquad\text{and}\qquad\sum_{s=1}^n2ih_se^{i\theta_s}\sum_{c'}N(c',s)\,e^{2i(c'_1\theta_1+\dots+c'_n\theta_n)}=0 .
+\]
+The first equation forces $c=0$. In the second, the $h_s$ vary freely, so for every $s$ the inner sum vanishes for all $\theta$ in an open set. The functions $e^{2i(c'\cdot\theta)}$ for different $c'\in\Z^n$ are linearly independent on every non-empty open set (a trigonometric polynomial that vanishes on an open set vanishes everywhere, by analyticity, and then its coefficients are $0$). So all $N(c',s)$ are $0$ and $w$ is balanced, contrary to the assumption.
+
+(iii) The zero set of a non-zero polynomial has measure zero, and there are only countably many lists. Let $E_n$ be the union of the zero sets in (ii) over all lists that are not balanced. For the last sentence, the points of a non-empty open set that are $n$-gons do not form a set of measure zero, since the points that are not $n$-gons do. So they are not all contained in the zero set of a non-zero polynomial.
+\end{proof}
+
+Whether a list brings an $n$-gon home does not change if the $n$-gon is moved, mirrored or enlarged. So these statements are also statements about shapes. For instance, the pairs of angles of those triangles that are brought home by some list that is not balanced form a set of measure zero in the plane of all pairs: the map from the coordinates to the angles at $P_1$ and $P_2$ has a derivative of full rank everywhere, since the two angles can be varied independently by moving $P_3$, and for such a map a set in the image has measure zero if its preimage has.
+
+\section{Shortest balanced walks}\label{sec:short}
+
+In this section graphs may have several edges between two vertices, but no loops. A \emph{ring} is a non-empty closed walk that never turns straight back, also not from its last edge to its first, and that visits no vertex twice, except that it ends where it began; two edges between the same two vertices form a ring of length $2$. We also use the word for the subgraph formed by its edges. The \emph{girth} $g$ of a graph is the least number of edges of a ring, $\infty$ if there is none. A \emph{theta} is a graph formed by two vertices, its \emph{ends}, and three paths between them that have only the ends in common. Let $\vartheta$ be the least number of edges of a theta contained in the graph, $\infty$ if there is none.
+
+The following lemma is a weaker form of the Fundamental Lemma of Friedman, Izsak and Silberman~\cite[Lemma~2.6]{FIS}, which gives the exact minimum. We include a proof because it is short.
+
+\begin{lemma}[\status{paper}; see~\cite{FIS}]\label{lem:fis}
+Every non-empty, reduced, balanced walk in a graph has length at least $2\min(\vartheta,2g)$. If $\vartheta<2g$ and the walk has length $2\vartheta$, then the edges it uses form a theta with $\vartheta$ edges, each of them is crossed exactly once in each direction, and the last edge of the walk differs from the first.
+\end{lemma}
+\begin{proof}
+If the walk begins with an edge and ends with the same edge, then, the walk being closed, it crosses it in opposite directions. Leave out the first and the last step. The rest is a reduced balanced walk, and it is not empty, since a walk consisting of these two steps would not be reduced. So it is enough to prove the bound for walks whose last edge differs from the first; and equality in the bound can then occur only for such walks.
+
+Let $H$ be the subgraph formed by the edges of the walk. It is connected, and every vertex of $H$ has degree at least $2$ in $H$, since the walk always leaves a vertex by another edge than the one by which it came. If all degrees were $2$, then $H$ would be a ring and the walk would go round it in one direction only, so it would not be balanced. So $H$ has a vertex of degree at least $3$, therefore more edges than vertices, and contains two different rings $K$ and $K'$. If they have no edge in common, $H$ has at least $2g$ edges. Otherwise take an edge of $K'$ that is not in $K$ and follow $K'$ from it in both directions up to the first vertices on $K$. These two vertices are different, since $K'$ has an edge and hence at least two vertices in common with $K$. The part of $K'$ between them and the two parts of $K$ form a theta. So $H$ has at least $\min(\vartheta,2g)$ edges. The walk crosses each of them at least once in each direction.
+
+If the length is $2\vartheta<4g$, then $H$ has at most $\vartheta<2g$ edges, so it contains a theta, which must be all of $H$, and every edge is crossed exactly twice.
+\end{proof}
+
+\begin{lemma}[\status{paper}]\label{lem:walks}
+Let $\Theta$ be a theta with ends $x,y$ and paths $P,Q,R$ from $x$ to $y$. Up to the choice of the starting point there are exactly two closed walks that cross every edge of $\Theta$ once in each direction and never turn straight back, also not from the last edge to the first. One is
+\[
+P\;\bb Q\;R\;\bb P\;Q\;\bb R,
+\]
+where the bar denotes the reversed path, and the other is this walk read backwards.
+\end{lemma}
+\begin{proof}
+Such a walk runs through whole paths. On each arrival at $x$ along one of the three paths it leaves along another one, and since it leaves once along each path, this defines a permutation $\alpha$ of $\{P,Q,R\}$ without fixed points, that is, one of the two cyclic ones. Let $\beta$ be the corresponding permutation at $y$. If the walk leaves $x$ along $P$, it next leaves $x$ along $\alpha\beta(P)$. As the walk is one closed walk, $\alpha\beta$ must be cyclic, which excludes $\beta=\alpha^{-1}$. So $\beta=\alpha$, and there are two possibilities for $\alpha$. For $\alpha=\beta\colon P\to Q\to R\to P$ we get the walk above, which leaves $x$ along $P$, $R$, $Q$ and $y$ along $\bb Q,\bb P,\bb R$. Reading backwards replaces $\alpha$ by $\alpha^{-1}$.
+\end{proof}
+
+\begin{lemma}[Rings of the map; \status{paper}]\label{lem:rings}
+Let $n\ge3$.
+\begin{enumerate}[label=(\roman*)]
+\item All rings of $M_n$ have even length, and at least $6$ edges. Read from any of its spots, a ring with $6$ edges has the letters $xyzxyz$ with three different letters $x,y,z$.
+\item $M_3$ has no ring with $8$ edges.
+\item Two spots of $M_n$ are joined by at most two reduced walks of length $3$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(i) Black and white spots alternate, so the length is even. Let $D_n$ be the graph with two vertices, black and white, and $n$ edges $1,\dots,n$ between them. A closed walk in $M_n$ becomes a closed walk in $D_n$ if we keep only the letters. It ends in $M_n$ where it began, so every letter is crossed equally often from black to white and from white to black: the walk in $D_n$ is balanced. For a ring it is also reduced. In $D_n$ we have $g=2$ and $\vartheta=3$. By Lemma~\ref{lem:fis} the length is at least $6$, and if it is $6$, three different letters are used, each once in each direction. The odd-numbered letters are then the three letters in some order, and so are the even-numbered ones. If the ring begins with $x,y$, the third letter is different from $x$ (which is used up in this direction) and from $y$ (no turning back), so it is the third letter $z$; in the same way it goes on with $x$, $y$, $z$.
+
+(ii) In a ring with $8$ edges the four odd-numbered letters are, up to order, the same as the four even-numbered ones. With three letters available, some letter $x$ occurs at least twice among the odd-numbered ones, hence also twice among the even-numbered ones. No two of these four occurrences are neighbours in the cyclic order of the $8$ positions. But four positions out of $8$ in cyclic order with no two neighbours are all odd or all even, a contradiction.
+
+(iii) By symmetry let the walk start at a black spot $c$. A reduced walk with letters $x,y,z$ leads to $c+e_x-e_y+e_z$ with $y\ne x$ and $y\ne z$. The end determines $y$ and the unordered pair $\{x,z\}$. So there are at most two such walks.
+\end{proof}
+
+\begin{proposition}[\status{paper}]\label{prop:theta}
+\begin{enumerate}[label=(\roman*)]
+\item In $M_3$ we have $\vartheta=11$. The thetas with $11$ edges are the pairs of rings with $6$ edges that have exactly one edge in common. Each edge of $M_3$ is the common edge of exactly one of them.
+\item For $n\ge4$ we have $\vartheta=10$ in $M_n$. In a theta with $10$ edges, one path has two edges, with different letters $x,z$, and the two others have four; together with the first path they form the rings with letters $\w{xzyxzy}$ and $\w{xzy'xzy'}$, where $x,y,y',z$ are different. Every reduced path of two edges with letters $x,z$ and every pair $\{y,y'\}$ of two other letters occurs in exactly one such theta.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+Let the three paths have $k\le l\le m$ edges. Any two of them form a ring. So by Lemma~\ref{lem:rings}(i) $k+l\ge6$, hence $l\ge3$ and $k+l+m\ge9$, and $k,l,m$ are all even or all odd.
+
+\emph{Nine edges.} Then $k=l=m=3$, which contradicts Lemma~\ref{lem:rings}(iii).
+
+\emph{Ten edges.} Then $k,l,m$ are even and $(k,l,m)=(2,4,4)$. Let the path with two edges have the letters $x,z$ in this order. Continued along either of the other paths back to its beginning it gives a ring with $6$ edges, which by Lemma~\ref{lem:rings}(i) has the letters $\w{xzyxzy}$ with a letter $y$ different from $x$ and $z$. The two rings are different, so their third letters $y$ and $y'$ are different, and $n\ge4$. Conversely let $x,z,y,y'$ be different, and let the path $xz$ begin at a black spot; for a white one the same holds with all signs reversed. The walks from the end of the path $xz$ with letters $\w{yxzy}$ and $\w{y'xzy'}$ lead back to its beginning. The interior spots of the first differ in the coordinate $y$ from the two ends and from the middle of the path $xz$, and those of the second have the same coordinate $y$ as these. The same holds with $y$ and $y'$ exchanged. So the three paths have only the ends in common and form a theta.
+
+\emph{Eleven edges, $n=3$.} Then $k,l,m$ are odd. If $k=1$, then $l,m\ge5$ and $(k,l,m)=(1,5,5)$. If $k=3$, then $(k,l,m)=(3,3,5)$, and there is a ring with $8$ edges, which contradicts Lemma~\ref{lem:rings}(ii). In the first case let $x$ be the letter of the single edge. The two rings through it have $6$ edges and read, beginning with this edge, $\w{xyzxyz}$ and $\w{xzyxzy}$, where $y,z$ are the two other letters. These are the only rings with $6$ edges through the edge, so there is at most one theta for each edge. It exists: Figure~\ref{fig:two} shows it, and the five letters $\w{cbacb}$ and $\w{bcabc}$ lead from the black end of an edge with letter $a$ to its white end, through spots with coordinate sums as required that are all different, namely
+\[
+e_c,\;e_c-e_b,\;e_c-e_b+e_a,\;e_a-e_b\qquad\text{and}\qquad e_b,\;e_b-e_c,\;e_b-e_c+e_a,\;e_a-e_c
+\]
+relative to the black end. For $n=3$ there is no theta with ten edges, as shown above.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.15]
+\coordinate (O) at (0,0);\coordinate (A) at (0,1);
+\coordinate (r1) at (.866,-.5);\coordinate (r2) at (1.732,0);\coordinate (r3) at (1.732,1);\coordinate (r4) at (.866,1.5);
+\coordinate (l1) at (-.866,-.5);\coordinate (l2) at (-1.732,0);\coordinate (l3) at (-1.732,1);\coordinate (l4) at (-.866,1.5);
+\draw[very thick] (O)--node[right=1pt]{$a$}(A);
+\draw (O)--node[below left=-3pt]{$c$}(r1)--node[below right=-2pt]{$b$}(r2)--node[right]{$a$}(r3)--node[above right=-2pt]{$c$}(r4)--node[above left=-3pt]{$b$}(A);
+\draw (O)--node[below right=-3pt]{$b$}(l1)--node[below left=-2pt]{$c$}(l2)--node[left]{$a$}(l3)--node[above left=-2pt]{$b$}(l4)--node[above right=-3pt]{$c$}(A);
+\foreach \v in {O,r2,r4,l2,l4} \fill (\v) circle (2.2pt);
+\foreach \v in {A,r1,r3,l1,l3} \filldraw[fill=white] (\v) circle (2.2pt);
+\node[below=3pt] at (O) {$0$};
+\end{tikzpicture}
+\caption{Two neighbouring cells of the honeycomb $M_3$. From the black spot $0$ to the white spot above it lead the paths $P=a$, $Q=\w{cbacb}$ (right) and $R=\w{bcabc}$ (left). The list $\Wtri$ is $P\,\bb Q\,R\,\bb P\,Q\,\bb R$.}\label{fig:two}
+\end{figure}
+
+\begin{theorem}[\status{paper}]\label{thm:short}
+The shortest balanced lists have length $22$ for $n=3$ and length $20$ for every $n\ge4$. $\Wtri$ and $\Wquad$ are among them.
+\end{theorem}
+\begin{proof}
+By Lemma~\ref{lem:rings} and Proposition~\ref{prop:theta} we have $2g=12$ and $\vartheta=11$ for $n=3$, and $2g=12$ and $\vartheta=10$ for $n\ge4$. Lemma~\ref{lem:fis} gives the lower bounds. The three paths $a$, $\w{cbacb}$, $\w{bcabc}$ all lead from the black spot $0$ to $e_a$, and $\Wtri$ is $P\,\bb Q\,R\,\bb P\,Q\,\bb R$ for these paths in this order. The three paths $\w{ab}$, $\w{cbac}$, $\w{dbad}$ all lead from $0$ to $e_a-e_b$, and $\Wquad$ is $P\,\bb Q\,R\,\bb P\,Q\,\bb R$ for them. A walk of this form crosses every edge equally often in both directions.
+\end{proof}
+
+\section{The main results for polygons}\label{sec:main}
+
+\begin{theorem}[\status{paper}]\label{thm:main}
+Put $m_3=22$ and $m_n=20$ for $n\ge4$.
+\begin{enumerate}[label=(\roman*)]
+\item There is a list of $m_n$ flips that brings every $n$-gon home.
+\item There is a set $E_n\subset\R^{2n}$ of measure zero such that no list of fewer than $m_n$ flips brings any $n$-gon outside $E_n$ home. It can be chosen as the zero set of a single non-zero polynomial in the coordinates, and is then also closed. In particular, for no non-empty open set of $n$-gons is there a shorter list that brings all of them home.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+Part (i) is Proposition~\ref{prop:work}. For (ii), no list of fewer than $m_n$ flips is balanced, by Theorem~\ref{thm:short}, and there are finitely many such lists. Take the product of the polynomials that Theorem~\ref{thm:map}(ii) gives for them, and let $E_n$ be its zero set.
+\end{proof}
+
+Part (i) is also checked in Lean, by Proposition~\ref{prop:work}. For part (ii) Lean has checked one triangle, which is enough to show that no shorter list works for all triangles:
+
+\begin{proposition}[\status{Lean}]\label{prop:one}
+No list of fewer than $22$ flips brings the triangle with corners $(0,0)$, $(14,0)$, $(5,12)$ and sides $14,15,13$ home.
+\end{proposition}
+
+There are $3(2^{21}-1)=6\,291\,453$ lists of at most $21$ flips. The formal proof does not go through them one by one. It compares the places to which lists of at most $10$ flips lead, working with remainders of the coordinates modulo $2^{61}-1$; if two remainders differ, the numbers differ. (The denominators that occur are products of fives and thirteens, so these remainders are defined.) The program in the appendix repeats the comparison with exact fractions.
+
+\begin{theorem}[\status{paper}]\label{thm:count}
+For $n=3$ there are exactly $66$ balanced lists of length $22$, and for $n\ge4$ exactly $240\binom n4$ of length $20$. All of them arise from $\Wtri$ or $\Wquad$ by renaming the sides, starting at another place of the cyclic sequence, and reading backwards. So for $n$-gons outside the set $E_n$ of Theorem~\ref{thm:map} these are all the lists of length $m_n$ that bring them home.
+\end{theorem}
+\begin{proof}
+Let $L=m_n$ and let $w$ be a balanced list of length $L$. Since $\vartheta<2g$ and $L=2\vartheta$, by Lemmas~\ref{lem:fis} and~\ref{lem:walks} its walk is one of the two closed walks on a theta $\Theta$ with $L/2$ edges, begun at the black spot $0$ of $\Theta$.
+
+\emph{Counting.} The vectors $v\in\Z^n$ with coordinate sum $0$ act on $M_n$ by the translations $c\mapsto c+v$, which preserve colours and letters. Choose one theta from each class of thetas with $L/2$ edges up to these translations. For each chosen $\Theta$, each of its two closed walks and each of the $L/2$ times at which this walk is at a black spot, translate this spot to $0$ and begin there. This gives all lists in question. No list arises twice: it determines its walk from $0$, thus the translated theta, thus $\Theta$ and the translation (a finite set is not mapped to itself by a translation other than $0$), and which of the two walks was taken, since every edge is crossed only once in each direction, which also determines the time. So the number of lists is $2\cdot\frac L2=L$ times the number of classes.
+
+For $n=3$ the thetas correspond to the edges of $M_3$ by Proposition~\ref{prop:theta}(i), and there are three classes, one for each letter. This gives $3\cdot22=66$. For $n\ge4$ a theta is given by its path of two edges and the set $\{y,y'\}$. Up to translation there are $2$ choices for the colour of the middle spot of this path, $\binom n2$ for the letters of its edges and $\binom{n-2}2$ for $\{y,y'\}$. This gives $20\cdot2\binom n2\binom{n-2}2=240\binom n4$.
+
+\emph{One family.} Renaming the letters is a symmetry of $M_n$, and so is $c\mapsto e_1-c$, which exchanges the colours and maps an edge with letter $s$ to one with letter $s$. Together with the translations these symmetries carry every theta with $L/2$ edges to every other one: for $n=3$ they carry every edge to every other, and for $n\ge4$ every path of two edges with a set $\{y,y'\}$ to every other. So the cyclic sequence of letters of $w$ agrees with that of $\Wtri$ or $\Wquad$ or its reversal, after a renaming.
+
+The last sentence of the theorem follows from Theorem~\ref{thm:map}(iii).
+\end{proof}
+
+\section{Special triangles}\label{sec:special}
+
+For $n=3$ the exceptional set in Theorem~\ref{thm:main} cannot be chosen empty. The first of the following facts is elementary. We found no earlier statement of the others.
+
+\begin{proposition}[\status{paper}]\label{prop:angle}
+If the interior angle between the sides $a$ and $b$ at their common corner is $\pi p/q$ with integers $p,q\ge1$, then the list $\w{abab}\cdots\w{ab}$ of $2q$ flips brings the triangle home.
+\end{proposition}
+\begin{proof}
+The product $\sigma_a\sigma_b$ is the rotation about the common corner by the angle $\pm2\pi p/q$. Its $q$th power is the identity.
+\end{proof}
+
+So $4$ flips are enough if there is a right angle, and $6$ if there is an angle of $60^\circ$ or $120^\circ$. The proposition gives fewer than $22$ flips for $q\le10$.
+
+\begin{proposition}[\status{paper}]\label{prop:iso}
+Let $c$ be a side of a triangle and $a,b$ the other two. The list
+\[
+\w{cacac}\;\w{ba}\;\w{cbcbc}\;\w{ab}
+\]
+of $14$ flips brings the triangle home if $a$ and $b$ have equal lengths.
+\end{proposition}
+\begin{proof}
+Write $a,b,c$ for the mirrorings, put $g=ca$ and $h=\w{bacb}$. Then $\w{cacac}=gcg^{-1}$ and $\w{ba}\;\w{cbcbc}\;\w{ab}=hch^{-1}$, since $\w{bacb}\cdot c\cdot\w{bcab}=\w{ba}\;\w{cbcbc}\;\w{ab}$. These are the mirrorings in the lines $g(\ell)$ and $h(\ell)$, where $\ell$ is the line of side $c$. The list brings the triangle home if these two lines are equal, that is, if $g^{-1}h=\w{ac}\,\w{bacb}=(\w{acb})^2$ maps $\ell$ to itself. This is a translation along the axis of the glide reflection $acb$. Let $\ell$ have direction angle $0$. If the two other sides have equal lengths, their lines have direction angles $\varphi$ and $-\varphi$. The product $acb$ is of the form $z\mapsto u_a\bb{u_c}u_b\,\bb z+p$ with $u_a\bb{u_c}u_b=e^{2i\varphi}e^{-2i\varphi}=1$. So its axis is parallel to $\ell$, and the translation maps $\ell$ to itself.
+\end{proof}
+
+\begin{observation}[\status{computed}]\label{obs:iso}
+For the isosceles triangles with corners $(0,0),(6,0),(3,7)$, with $(0,0),(2,0),(1,5)$ and with $(0,0),(10,0),(5,3)$ no list of fewer than $14$ flips works, and exactly $14$ lists of $14$ flips do.
+\end{observation}
+
+Whole families of triangles can be treated in the same way.
+
+\begin{proposition}[\status{paper, computed}]\label{prop:families}
+\begin{enumerate}[label=(\roman*)]
+\item Let $q$ be one of the numbers $2,3,\dots,10$, and let $p/q$ be a fraction in lowest terms with $0<p<q$. Among the triangles with an interior angle $\pi p/q$, all but finitely many (up to similarity) need exactly $2q$ flips: the list of Proposition~\ref{prop:angle} brings them home and no shorter one does.
+\item Among the isosceles triangles, all but finitely many (up to similarity) need exactly $14$ flips.
+\item The numbers that occur as the least length of a list that brings a triangle home are exactly the even numbers from $4$ to $22$.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+Let $a,b,c$ be the sides, and put the common corner of $a$ and $b$ at $0$, so that $t_a=t_b=0$ and $t_c\ne0$. Only lists of even length matter, by Lemma~\ref{lem:unfold}. By Lemma~\ref{lem:sum} such a list, whose walk ends at the spot $v$, say, brings the triangle home if and only if
+\begin{equation}\label{eq:family}
+u^{v}=1\qquad\text{and}\qquad D=\sum_{v'}N(v',c)\,u^{v'}=0 .
+\end{equation}
+
+(i) Turn the triangle so that $a$ has direction angle $0$ and $b$ has direction angle $\pi p/q$, after a mirroring if necessary. (The triangles with the angle $\pi-\pi p/q$ between $a$ and $b$ have lines with the same two directions. They are included in what follows, which does no harm.) Then $u_a=1$, $u_b=\zeta^p$ with $\zeta=e^{2\pi i/q}$, and $x=u_c$ runs through infinitely many values on the unit circle; the value of $x$ determines the shape. The left-hand sides in \eqref{eq:family} are Laurent polynomials in $x$ with coefficients in $\mathbb{Q}(\zeta)$. For a given list, either both equations hold identically in $x$, or they hold together for finitely many $x$ only. Which of the two is the case does not depend on $p$: the equations for $p$ arise from those for $p=1$ when $\zeta$ is replaced by $\zeta^p$ in the coefficients, and this is an automorphism of the field $\mathbb{Q}(\zeta)$. So let $p=1$. The program finds that among the lists of fewer than $2q$ flips there is none for which they hold identically. There are finitely many such lists, so together they exclude finitely many shapes.
+
+(ii) Let $a$ and $b$ be the sides of equal length, and give $c$ the direction angle $0$. Then $u_c=1$, $u_a=x$ and $u_b=x^{-1}$ with $x=e^{2i\varphi}$, where $\varphi$ is the size of the two equal angles. The same argument applies, and the program finds no list of fewer than $14$ flips for which \eqref{eq:family} holds identically in $x$. Proposition~\ref{prop:iso} gives a list of $14$.
+
+(iii) A list that brings a triangle home has even length by Lemma~\ref{lem:unfold}. Two flips over different sides are not enough, because the two lines are different. By Proposition~\ref{prop:work} the least length is at most $22$. The numbers $4,6,\dots,20$ occur by (i), and $22$ occurs by Theorem~\ref{thm:main}.
+\end{proof}
+
+For the angle $\pi/11$ the program finds that no list of fewer than $22$ flips works for the whole family, and that $68$ lists of $22$ flips do: these must be the $66$ balanced ones and the two of the form $abab\cdots$ and $baba\cdots$ from Proposition~\ref{prop:angle}, which are not balanced.
+
+Isola and Piergallini~\cite[Section~6]{IP} give a list of $18$ flips for each of two further one-parameter families of triangles, namely those with $1+2\cos2\beta+2\cos2\gamma=0$ and those with $1+2\cos2\beta+2\cos2\gamma+2\cos2(\beta+\gamma)=0$, where $\beta,\gamma$ are two of the angles.
+
+\section{Rolling a tetrahedron}\label{sec:tetra}
+
+Put a tetrahedron on a plane and roll it over an edge of the face on which it stands, onto a neighbouring face. We never roll straight back over the edge just used. The question is the same.
+
+\begin{definition}\label{def:roll}
+Number the corners of a tetrahedron $0,1,2,3$, and let face $f$ be the one that does not contain corner $f$. A \emph{list of rolls} is a sequence $f_0f_1\cdots f_k$ of faces, $k\ge1$, with $f_i\ne f_{i+1}$ and $f_i\ne f_{i+2}$ for all $i$ for which this makes sense; the tetrahedron stands on face $f_0$ and is rolled onto $f_1$, then onto $f_2$, and so on. Its \emph{length} is $k$. It \emph{brings the tetrahedron home} if at the end every corner is where it was at the start.
+\end{definition}
+
+The corresponding graph is $K_4$, with the faces as vertices and the six pairs of faces as edges. Direct every edge $\{f,h\}$, $f<h$, from $f$ to $h$. The \emph{map} $M(K_4)$ has as spots the pairs $(f,c)$ of a face $f$ and a vector $c\in\Z^6$ that occur in the following way: a walk in $K_4$ starts at face $0$ and is now at $f$, and $c$ counts for each of the six edges how often the walk has crossed it in its direction minus how often against it. For each spot $(f,c)$ and each directed edge $e$ from $f$ to $h$ there is one edge of the map from $(f,c)$ to $(h,c+e)$; here $e$ also denotes the unit vector of $\Z^6$ that belongs to the edge $e$. This is the maximal abelian cover of $K_4$, known as the \emph{$K_4$ crystal}. Every walk in $K_4$ from face $0$ defines a walk on the map from $(0,0)$, and a list of rolls with $f_0=0$ is \emph{balanced} if its walk on the map is. A list with another first face is balanced if it is so after the faces have been renumbered such that $f_0$ becomes $0$; this does not depend on the renumbering, since a renumbering is a symmetry of $K_4$.
+
+\begin{lemma}[\status{paper}]\label{lem:rollsum}
+A balanced list of rolls brings every tetrahedron home.
+\end{lemma}
+\begin{proof}
+For each face $f$ fix one placement $\Phi_f$ of the tetrahedron on the plane, standing on face $f$. Every placement on face $f$ is $\tau\Phi_f$ for exactly one orientation-preserving isometry $\tau$ of the plane (extended to space by keeping heights). Rolling from $\Phi_f$ onto face $h$ leads to $E_{fh}\Phi_h$ with some isometry $E_{fh}$, rolling from $\tau\Phi_f$ leads to $\tau E_{fh}\Phi_h$, and $E_{hf}=E_{fh}^{-1}$. So after the rolls $f_0f_1\cdots f_k$, beginning with $\Phi_{f_0}$, the placement is $\tau\Phi_{f_k}$ with $\tau=E_{f_0f_1}\cdots E_{f_{k-1}f_k}$.
+
+Write $E_{fh}(z)=u_ez+t_e$ for the directed edge $e$ from $f$ to $h$, $f<h$. If $\tau(z)=mz+p$ at the spot $(f,c)$, then crossing $e$ in its direction gives $z\mapsto mu_ez+(p+mt_e)$. Crossing it against its direction begins at $(h,c+e)$, and from $z\mapsto m'z+p'$ it leads to $z\mapsto m'u_e^{-1}z+(p'-m'u_e^{-1}t_e)$. Hence $m$ is the product of the $u_e^{c_e}$ and depends only on the spot. With $m'=mu_e$ the change of $p'$ is $-mt_e$, the opposite of the change in the other direction. So a balanced list, which ends at the spot where it began, gives $\tau(z)=z$.
+\end{proof}
+
+\begin{theorem}[\status{paper}]\label{thm:tetra}
+\begin{enumerate}[label=(\roman*)]
+\item The list of $30$ rolls
+\[
+\Wtet=\ 0\;1231\;0\;2132\;0\;3123\;0\;1321\;0\;2312\;0\;3213\;0
+\]
+is balanced and brings every tetrahedron home.
+\item There is a set of measure zero in the space $\R^{12}$ of the coordinates of four points such that a tetrahedron outside this set, when it is put on the plane on face $0$, is brought home by the balanced lists with $f_0=0$ and by no other list with $f_0=0$. No balanced list has fewer than $30$ rolls.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(i) Let $P,Q,R$ be the walks $0\,1231\,0$, $0\,2312\,0$ and $0\,3123\,0$ in $K_4$. Each of them crosses one of the three edges at $0$ once in each direction and the other two not at all, and in each the steps $1\to2$, $2\to3$, $3\to1$ occur once each. So all three lead from the spot $(0,0)$ to the same spot. $\Wtet$ is $P\,\bb Q\,R\,\bb P\,Q\,\bb R$ for these walks, so it is balanced, and it satisfies the conditions of Definition~\ref{def:roll}. By Lemma~\ref{lem:rollsum} it brings every tetrahedron home.
+
+(ii) \emph{Length.} The condition $f_i\ne f_{i+2}$ says that the walk on the map is reduced. A ring of the map gives a reduced walk in $K_4$ that is balanced, as in Lemma~\ref{lem:rings}(i). In $K_4$ we have $g=3$. A theta in $K_4$ has at least $5$ edges: its two ends are joined by at most one path with a single edge, so the paths have at least $1+2+2$ edges. By Lemma~\ref{lem:fis} every ring of the map has at least $2\cdot5=10$ edges. The three paths of a theta in the map form three rings, and every edge of the theta lies on two of them. So the theta has at least $\frac12\cdot3\cdot10=15$ edges. By Lemma~\ref{lem:fis}, applied to the map, a balanced list has at least $2\min(15,20)=30$ rolls.
+
+\emph{Coordinates.} It remains to show that a list that is not balanced fails outside a set of measure zero. We may assume $f_k=f_0=0$, since otherwise the list brings no tetrahedron home. Let the tetrahedron stand on face $0$ with corners $1,2,3$ at the points $p_1,p_2,p_3$ of the plane $\C$, in counterclockwise order (the other case is the mirror image), and corner $0$ above the plane. These placements form a connected open subset $\Omega$ of $\R^6\times\R^3$. For $i=1,2,3$ let $\theta_i$ be the sum of the three angles that the faces $\ne i$ have at corner $i$. These sums are analytic functions on $\Omega$.
+
+\emph{Three rounds.} Let $L_1,L_2,L_3$ be the closed walks $0\,2\,3\,0$, $0\,3\,1\,0$ and $0\,1\,2\,0$. The three faces on $L_i$ are the three that contain corner $i$, and the three edges over which the tetrahedron rolls all contain corner $i$. So corner $i$ stays at $p_i$, and the round $L_i$ turns the placement about $p_i$ by the angle $\theta_i$, for all three $i$ in the same sense. Thus the corresponding isometry is $z\mapsto v_iz+(1-v_i)p_i$ with $v_i=e^{\pm i\theta_i}$, with the same sign for all $i$. Every closed walk $w$ in $K_4$ from $0$ can be written as a product of rounds and reversed rounds, by inserting $h\,0\,h$ at each visit to a face $h\neq0$; call this product $W$. Each step of $w$ between two of the faces $1,2,3$ gives one factor of $W$, and the steps to and from $0$ give none; pieces $0\,h\,0$ that remain have no effect and are left out.
+
+\emph{The sum.} As in the proof of Lemma~\ref{lem:rollsum}, following $W$ gives $\tau(z)=mz+p$ with
+\begin{equation}\label{eq:three}
+m=v_1^{k_1}v_2^{k_2}v_3^{k_3},\qquad p=\sum_{i=1}^3p_i(1-v_i)D_i(v),\qquad D_i(v)=\sum_{k\in\Z^3}N_i(k)\,v_1^{k_1}v_2^{k_2}v_3^{k_3},
+\end{equation}
+where $N_i(k)$ is the number of factors $L_i$ of $W$ that occur when the preceding factors have the exponent sums $k$, minus the number of factors $\bb{L_i}$ after which the exponent sums are $k$.
+
+\emph{Independence.} Suppose that $w$ brings home all tetrahedra of $\Omega$ in some non-empty open subset. The entries $m$ and $p$ are analytic and $\Omega$ is connected, so $m=1$ and $p=0$ on all of $\Omega$. We consider placements near the regular tetrahedron with edge length $1$. Keep $p_1,p_2,p_3$ and let $r_i$ be the distance from corner $0$ to corner $i$. The distances $r_1,r_2,r_3$ are local coordinates for the position of corner $0$. The angle at corner $i$ in the triangle with corners $0,i,j$ has cosine $(r_i^2+1-r_j^2)/(2r_i)$. At $r_1=r_2=r_3=1$ its derivatives with respect to $r_i$ and $r_j$ are $-1/\sqrt3$ and $2/\sqrt3$. Hence
+\[
+\frac{\partial\theta_i}{\partial r_i}=-\frac2{\sqrt3},\qquad\frac{\partial\theta_i}{\partial r_j}=\frac2{\sqrt3}\quad(j\ne i),
+\]
+and the matrix of these derivatives has determinant $(2/\sqrt3)^3\cdot4\ne0$. So $(p_1,p_2,p_3,\theta_1,\theta_2,\theta_3)$ are local coordinates near the regular tetrahedron and can be varied independently. From $m=1$ we get $k_1=k_2=k_3=0$ in \eqref{eq:three}. Since the $p_i$ vary freely and $v_i\ne1$ there, $D_i(v)=0$ for all $\theta$ in an open set, so all $N_i(k)$ are $0$, as in the proof of Theorem~\ref{thm:map}.
+
+\emph{Back to the map.} We show that $w$ is balanced on $M(K_4)$. Since $k_1=k_2=k_3=0$, the walk $w$ crosses each of the edges $12$, $23$, $31$ of $K_4$ equally often in both directions. Its net crossings on the edges $01$, $02$, $03$ are then also $0$, since $w$ is closed. So the walk of $w$ on the map is closed. A spot $(f,c)$ is determined by $f$ and the three coordinates of $c$ that belong to the edges $12$, $23$, $31$, because the other three follow from these and $f$ (arrivals minus departures at each of the faces $1,2,3$ are known). So the edges of the map that lie over the edge from $1$ to $2$ correspond one to one to the vectors $k\in\Z^3$ for the factors $L_3$, those over the edge from $2$ to $3$ to those for $L_1$, and those over the edge from $3$ to $1$ to those for $L_2$, and the net number of crossings by $w$ is $N_i(k)$, that is, $0$. (Here the third edge is directed from $3$ to $1$, against the convention above, which only changes a sign in $c$ and in the count.) There remain the edges of the map over $01$, $02$, $03$. Each spot over face $1$, $2$ or $3$ lies on exactly one of them. The closed walk arrives at and departs from it equally often. As the net crossings of the other edges at this spot are $0$, so is that of this one. Hence $w$ is balanced.
+
+\emph{Measure.} If $w$ is not balanced, then by what we have shown $m-1$ and $p$ do not both vanish identically on $\Omega$. The zero set in $\Omega$ of an analytic function that is not identically zero on a connected open set has measure zero. It remains to pass from $\Omega$ to $\R^{12}$. Whether $w$ brings a tetrahedron home from face $0$ depends only on the shape, that is, on the six squared lengths of the edges, since a movement or a mirroring in a vertical plane changes nothing. The shapes of tetrahedra form an open set $S\subset\R^6$. The six squared lengths define a map from the open set of quadruples in $\R^{12}$ that do not lie in one plane onto $S$, and its derivative has rank $6$ everywhere, for the following reason. If a linear combination of the six derivatives with coefficients $\omega_{ij}$ is zero, then $\sum_j\omega_{ij}(P_i-P_j)=0$ at every corner $P_i$, and since the three edges at a corner are linearly independent, all $\omega_{ij}$ are $0$. The same holds for the restriction of this map to $\Omega$. There the corners $P_1,P_2,P_3$ move in the plane only, so the sum has to vanish completely at $P_0$, but at $P_1,P_2,P_3$ only in its horizontal part. The corner $P_0$ gives $\omega_{01}=\omega_{02}=\omega_{03}=0$. Then only the vectors $P_1-P_2$ and $P_1-P_3$ remain at $P_1$, which are horizontal and linearly independent, so $\omega_{12}=\omega_{13}=0$, and $P_2$ gives $\omega_{23}=0$. Moreover, $\Omega$ is mapped onto $S$, because every tetrahedron can be moved, and mirrored if necessary, in a way that depends smoothly on its corners, until it stands on face $0$ as required for $\Omega$. Let $B\subset S$ be the set of shapes that $w$ brings home. Its preimage in $\Omega$ has measure zero. For a map with derivative of full rank everywhere, a set in the image has measure zero if and only if its preimage does (in suitable local coordinates the map is a projection). So $B$ has measure zero, and so has its preimage in $\R^{12}$. The quadruples in one plane also form a set of measure zero, and there are countably many lists.
+\end{proof}
+
+\begin{observation}[\status{computed}]\label{obs:tetra}
+There are exactly $60$ balanced lists of $30$ rolls that begin with face $0$. They all arise from $\Wtet$ by renumbering the faces, starting elsewhere and reading backwards. The tetrahedron whose edges between the corners $01,02,12,03,13,23$ have the lengths $29,52,75,110,117,102$ is brought home, from face $0$, by these $60$ lists and by no other list of at most $30$ rolls.
+\end{observation}
+
+\section{What was computed}\label{sec:computed}
+
+The program in Appendix~\ref{app:program} was run once in the printed form, with Python~3 and its standard library. It took about six seconds and $320$~MB of memory. It uses the remark that a list $s_1\cdots s_{2k}$ brings a shape home if and only if its first half and its second half read backwards lead to the same place, so that all lists of length $2k$ are covered by a comparison of the lists of length $k$. Odd lengths are excluded for flips by Lemma~\ref{lem:unfold} and for balanced lists by the fact that every edge is crossed an even number of times; for the rolls in item~3 they were covered by comparing lists of lengths $k-1$ and $k$. All its counts are complete for the stated lengths. It reported the following.
+\begin{enumerate}
+\item Balanced lists: for $3$ sides none with fewer than $22$ flips and $66$ with $22$; for $4$ sides none with fewer than $20$ and $240$ with $20$; for rolls none with fewer than $30$ and $60$ with $30$. The three printed lists are balanced, and renaming, starting elsewhere and reading backwards produces $66$, $240$ and $60$ lists from them. This agrees with Theorems~\ref{thm:short}, \ref{thm:count} and~\ref{thm:tetra}; the number $60$ is known from this computation only. The relation of $22$ letters printed in~\cite{IP} is one of the $66$.
+\item Lists for one shape, with exact fractions: the triangle of Proposition~\ref{prop:one} has none with fewer than $22$ flips and $66$ with $22$; the quadrilateral with corners $(0,0),(5,1),(7,5),(0,4)$ has none with fewer than $20$ and $240$ with $20$; the triangle with sides $3,4,5$ needs $4$ and the equilateral triangle $6$. The isosceles triangles are those of Observation~\ref{obs:iso}.
+\item Rolls for the tetrahedron of Observation~\ref{obs:tetra}, with exact fractions. Its four faces have rational areas, so that all numbers involved are rational.
+\item Families of triangles, with polynomials in $x$ whose coefficients are integer combinations of powers of $\zeta$, reduced by the minimal polynomial of $\zeta$. Lists that work for the whole family: for one angle $\pi/q$, $q=2,\dots,10$ (the case $p=1$ of Proposition~\ref{prop:families}(i), to which its proof reduces the others), none with fewer than $2q$ flips and $2$ with $2q$; for one angle $\pi/11$ none with fewer than $22$ and $68$ with $22$; for isosceles triangles none with fewer than $14$ and $14$ with $14$. This is the computation used in Proposition~\ref{prop:families}.
+\item $1000$ random polygons with $3$ to $9$ corners, in exact fractions: all are home after $\Wtri$, and after $\Wquad$ if they have more than three sides.
+\item $1000$ random tetrahedra in floating-point numbers: after $\Wtet$ the isometry differs from the identity by less than $10^{-13}$ in each coefficient.
+\end{enumerate}
+
+\section{Related work}\label{sec:related}
+
+\paragraph{Groups generated by the mirrorings.}
+Isola and Piergallini~\cite{IP} study the group generated by the mirrorings in the sides of a triangle whose side lengths are, up to a common factor, algebraically independent. They show that its translations form a free abelian group of infinite rank generated by the conjugates of $(r_1r_2r_3)^2$, that the orientation-preserving subgroup is the free metabelian group of rank two, and that apart from $r_i^2=1$ the only relations that hold for these triangles are the consequences of the fact that translations commute. They write out a relation of $22$ letters, obtained from the commutator of two translations by cancelling squares ($32$ letters as they write it), and draw the corresponding chain of triangles. It is one of the lists of Theorem~\ref{thm:count}. They also report a computer search over words up to length $24$ for relations that hold only for special triangles. For triangles whose angles are linearly independent over the rational numbers, the shortest such relations they found have length $18$. The least length of a relation valid for all triangles could have been read off from a search of this kind, but we did not find it stated in their paper.
+
+\paragraph{Walks and balance.}
+In the study of billiards a periodic path in a triangle is called stable if it survives small changes of the triangle~\cite{HS}. Accordingly Isola and Piergallini~\cite[Definition~3.1]{IP}, who refer to~\cite{GSV}, call a sequence of sides stable if its alternating letter counts vanish; these are the words whose path on the honeycomb is closed. On billiards see also~\cite{Ta}. The balance condition is a known description of the words that represent the identity in the group $F/[N,N]$, where $N$ is a normal subgroup of a free group $F$: the net number of crossings of each edge of the Cayley graph of $F/N$ must be zero. Myasnikov, Roman'kov, Ushakov and Vershik~\cite[Theorem~2.6]{MRUV} prove this and credit Droms, Lewin and Servatius~\cite{DLS} and Vershik and Dobrynin~\cite{VD}. Vorobets~\cite{Vo} gives a proof for the free group of rank two and shows that two generic rotations of the plane satisfy no further relations; the argument by coefficients in the proof of Theorem~\ref{thm:map} is of the same kind as the one given there. For generic triangles, Theorem~\ref{thm:map} can be put together from these sources. We have given a direct proof that covers polygons with any number of sides.
+
+\paragraph{Shortest balanced walks.}
+The least length of a non-empty reduced balanced walk in a graph is called its \emph{abelian girth} by Friedman, Izsak and Silberman~\cite{FIS}. It is the girth of the maximal abelian cover. Their Fundamental Lemma computes it from the smallest thetas and pairs of rings, and they deduce that it is at least three times the girth. In their terms, Theorem~\ref{thm:short} says that the abelian girth is $22$ for the honeycomb and $20$ for $M_n$, $n\ge4$, and Theorem~\ref{thm:tetra} that it is $30$ for the $K_4$ crystal. This is exactly three times the girth of the crystal, which is $10$: with the walks of the proof of Theorem~\ref{thm:tetra}, $P\,\bb Q$ is a ring of $10$ edges. For normal subgroups $\Lambda$ of the free group of rank two, Elkasapy and Thom~\cite{ET} prove that the shortest non-trivial element of $[\Lambda,\Lambda]$ is at least three times as long as that of $\Lambda$.
+
+\paragraph{The crystals.}
+Maximal abelian covers of finite graphs as models of crystals, and the $K_4$ crystal among them, are described by Sunada~\cite{Su}. For rolling polyhedra we found work on which places of a tiling can be reached, for instance by Baes, Demaine and others~\cite{BD}, but nothing on lists of rolls that work for every tetrahedron.
+
+\paragraph{What was searched.}
+On 23 December 2026 we made $26$ web searches, in English, for the words above in several combinations (reflections in the sides of a triangle or polygon, the same for isosceles triangles and for triangles with an angle $\pi/q$, generic triangle group, shortest relation, free metabelian group, zero flow, maximal abelian cover, abelian girth, rolling tetrahedron). Of the works cited we read the relevant parts of~\cite{IP,FIS,ET,HS,MRUV,VD,Vo} and the first pages of~\cite{BD}. We know \cite{DLS,GSV,Ta} only through the works that cite them, and \cite{Su} only from descriptions. The index OpenAlex lists no work that cites~\cite{IP} and two that cite~\cite{FIS}; neither of the two is about abelian girths. Such lists are incomplete. That we did not find the numbers $22$, $20$ and $30$ stated as least values is therefore weak evidence that they have not been stated.
+
+\section{Questions}\label{sec:questions}
+
+\begin{question}
+Consider only triangles whose angles are linearly independent over the rational numbers. This excludes isosceles triangles and triangles with an angle $\pi p/q$. Which least lengths occur? The number $22$ does by Theorem~\ref{thm:main}, since the triangles with linearly dependent angles form a set of measure zero. The computer search in~\cite{IP} found $18$ and nothing smaller. Is $20$ the least length for some triangle of this kind? The authors of~\cite{IP} report that they found no relation of $20$ letters that holds for a whole curve of such triangles, and that the shortest relation they found at an isolated triangle which seems to be of this kind (they could not prove that its angles are independent) has $22$ letters; relations that begin and end with the same letter, and so come from a shorter one, are not counted there. So their search suggests that $20$ does not occur. Is there a proof?
+\end{question}
+\begin{question}
+Is there a proof by hand of Proposition~\ref{prop:families}(i) and~(ii), and which triangles are the finitely many exceptions?
+\end{question}
+\begin{question}
+What is the corresponding number for rolling other polyhedra, for example for all convex polyhedra with the combinatorial type of a cube?
+\end{question}
+
+\begin{thebibliography}{99}\small
+\bibitem{BD} A. Baes, E. D. Demaine, M. L. Demaine, E. Hartung, S. Langerman, J. O'Rourke, R. Uehara, Y. Uno, A. Williams, Rolling polyhedra on tessellations, \emph{11th International Conference on Fun with Algorithms (FUN 2022)}, LIPIcs 226, article 6.
+\bibitem{DLS} C. Droms, J. Lewin, H. Servatius, The length of elements in free solvable groups, \emph{Proc. Amer. Math. Soc.} 119 (1993), 27--33.
+\bibitem{ET} A. Elkasapy, A. Thom, On the length of the shortest non-trivial element in the derived and the lower central series, \emph{J. Group Theory} 18 (2015), 793--804, doi:10.1515/jgth-2015-0007; arXiv:1311.0138.
+\bibitem{FIS} J. Friedman, A. Izsak, L. Silberman, Abelian girth and girth, arXiv:1511.03678 (2015).
+\bibitem{GSV} G. A. Galperin, A. M. Stepin, Ya. B. Vorobets, Periodic billiard trajectories in polygons: generating mechanisms, \emph{Russian Math. Surveys} 47 (1992), 5--80.
+\bibitem{HS} W. P. Hooper, R. E. Schwartz, Billiards in nearly isosceles triangles, \emph{J. Mod. Dyn.} 3 (2009), no.~2, 159--231; arXiv:0807.3498.
+\bibitem{IP} S. Isola, R. Piergallini, On the generic triangle group and the free metabelian group of rank 2, \emph{Bull. Belg. Math. Soc. Simon Stevin} 25 (2018), 653--676; arXiv:1405.1881.
+\bibitem{MRUV} A. Myasnikov, V. Roman'kov, A. Ushakov, A. Vershik, The word and geodesic problems in free solvable groups, \emph{Trans. Amer. Math. Soc.} 362 (2010), 4655--4682; arXiv:0807.1032.
+\bibitem{Su} T. Sunada, Crystals that nature might miss creating, \emph{Notices Amer. Math. Soc.} 55 (2008), 208--215.
+\bibitem{Ta} S. Tabachnikov, \emph{Billiards}, Panoramas et Synth\`eses 1, Soc. Math. France, 1995.
+\bibitem{VD} A. M. Vershik, S. Dobrynin, Geometrical approach to the free solvable groups, \emph{Internat. J. Algebra Comput.} 15 (2005), 1243--1260; arXiv:math/0405008.
+\bibitem{Vo} Ya. Vorobets, On faithful actions of groups and semigroups by orientation-preserving plane isometries, \emph{Algebra Discrete Math.} (2003), no.~4, 118--125.
+\end{thebibliography}
+
+\appendix
+\section{The formal statements}\label{app:lean}
+
+The following is checked by Lean~4.37.1 without additional libraries. The proofs use only Lean's three standard axioms \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}. \texttt{Field~R} is Lean's class of fields, and \texttt{Rat} is the field of rational numbers. A shape here is any assignment of points to names of corners, and a side any pair of corners; for the real numbers, \texttt{dist2 P Q $\neq$ 0} says that \texttt{P} and \texttt{Q} are different points. First the definitions.
+\begin{leancode}
+/-
+What the claims are about. Read this file and Statements.lean; the rest is proof.
+-/
+namespace Flips
+open Lean.Grind
+
+/-- A point of the plane: two coordinates in a number system `R` (think of the real numbers). -/
+abbrev Point (R : Type) := R × R
+
+/-- The square of the distance between two points. -/
+def dist2 {R : Type} [Field R] (P Q : Point R) : R :=
+  (Q.1 - P.1) * (Q.1 - P.1) + (Q.2 - P.2) * (Q.2 - P.2)
+
+/-- The mirror image of `X` in the straight line through `P` and `Q`. -/
+def mirror {R : Type} [Field R] (P Q X : Point R) : Point R :=
+  let dx := Q.1 - P.1
+  let dy := Q.2 - P.2
+  let k := 2 * ((X.1 - P.1) * dy - (X.2 - P.2) * dx) / dist2 P Q
+  (X.1 - k * dy, X.2 + k * dx)
+
+/-- A shape says where each of its corners lies. `I` is the set of names of the corners. -/
+abbrev Shape (I R : Type) := I → Point R
+
+/-- A side is named by the two corners it joins. -/
+abbrev Side (I : Type) := I × I
+
+/-- Flip a shape over one of its own sides, where that side lies now: every corner goes to its
+mirror image in the line through that side. -/
+def flip {I R : Type} [Field R] (T : Shape I R) (s : Side I) : Shape I R :=
+  fun i => mirror (T s.1) (T s.2) (T i)
+
+/-- Do the flips of a list, one after the other. -/
+def run {I R : Type} [Field R] (T : Shape I R) (w : List (Side I)) : Shape I R :=
+  w.foldl flip T
+
+/-- The list never names the same side twice in a row, so no flip undoes the one before it. -/
+def NoUndo {S : Type} : List S → Prop
+  | [] => True
+  | [_] => True
+  | x :: y :: w => x ≠ y ∧ NoUndo (y :: w)
+
+/-- The recipe with 22 flips: a, bcabc, bcabc, a, cbacb, cbacb. -/
+def recipe22 {S : Type} (a b c : S) : List S :=
+  [a, b, c, a, b, c, b, c, a, b, c, a, c, b, a, c, b, c, b, a, c, b]
+
+/-- The recipe with 20 flips: ab, cabc, dbad, ba, cbac, dabd. -/
+def recipe20 {S : Type} (a b c d : S) : List S :=
+  [a, b, c, a, b, c, d, b, a, d, b, a, c, b, a, c, d, a, b, d]
+
+/-- The triangle with sides 13, 14 and 15. -/
+def triangle : Shape (Fin 3) Rat
+  | 0 => (0, 0)
+  | 1 => (14, 0)
+  | 2 => (5, 12)
+
+/-- Its three sides. -/
+def side3 : Fin 3 → Side (Fin 3)
+  | 0 => (0, 1)
+  | 1 => (1, 2)
+  | 2 => (2, 0)
+
+end Flips
+\end{leancode}
+The first sentence of Lemma~\ref{lem:unfold} is \texttt{run\_eq\_act} in the files; it uses two further definitions and is not printed here. Proposition~\ref{prop:work} is \texttt{home\_after\_22}, \texttt{home\_after\_20} and \texttt{recipes\_fair}, and Proposition~\ref{prop:one} is \texttt{none\_shorter}.
+\begin{leancode}
+variable {I R : Type} [Field R]
+
+theorem home_after_22 (T : Shape I R) (a b c : Side I)
+    (ha : dist2 (T a.1) (T a.2) ≠ 0) (hb : dist2 (T b.1) (T b.2) ≠ 0)
+    (hc : dist2 (T c.1) (T c.2) ≠ 0) :
+    run T (recipe22 a b c) = T
+
+theorem home_after_20 (T : Shape I R) (a b c d : Side I)
+    (ha : dist2 (T a.1) (T a.2) ≠ 0) (hb : dist2 (T b.1) (T b.2) ≠ 0)
+    (hc : dist2 (T c.1) (T c.2) ≠ 0) (hd : dist2 (T d.1) (T d.2) ≠ 0) :
+    run T (recipe20 a b c d) = T
+
+theorem recipes_fair {S : Type} (a b c d : S) (ab : a ≠ b) (ac : a ≠ c)
+    (ad : a ≠ d) (bc : b ≠ c) (bd : b ≠ d) (cd : c ≠ d) :
+    (recipe22 a b c).length = 22 ∧ NoUndo (recipe22 a b c) ∧
+    (recipe20 a b c d).length = 20 ∧ NoUndo (recipe20 a b c d)
+
+theorem none_shorter (w : List (Fin 3)) (some_flip : w ≠ [])
+    (fair : NoUndo w) (short : w.length < 22) :
+    run triangle (w.map side3) ≠ triangle
+\end{leancode}
+
+\section{The program}\label{app:program}
+
+Save the following as \texttt{program.py} and run \texttt{python3 program.py}. No other files are needed. The same text is in the folder \texttt{programs} beside this document.
+\begin{progcode}
+"""Checks for the note on lists of flips that bring every triangle home.
+Python 3, standard library only, exact arithmetic except in part 6.   Run: python3 program.py
+
+Every count uses halves. A list A followed by a list B read backwards brings the shape home exactly when A and B
+lead to the same place, and is balanced exactly when A and B have the same net crossings. So all lists of 2k flips
+are covered by comparing the places that all lists of k flips lead to."""
+import itertools, math, random
+from fractions import Fraction as Q
+from collections import Counter
+
+W22 = [0,1,2,0,1,2,1,2,0,1,2,0,2,1,0,2,1,2,1,0,2,1]           # a bcabc bcabc a cbacb cbacb
+W20 = [0,1,2,0,1,2,3,1,0,3,1,0,2,1,0,2,3,0,1,3]               # ab cabc dbad ba cbac dabd
+W30 = [0,1,2,3,1,0,2,1,3,2,0,3,1,2,3,0,1,3,2,1,0,2,3,1,2,0,3,2,1,3,0]   # faces on the floor
+
+# 1. Balanced walks. A place is (dot of the small graph, net counts); an edge of the map is (kind, counts before it).
+def cross(net, flow, kind, sign):
+    """Cross an edge of the given kind forwards (sign 1) or backwards (-1)."""
+    after = dict(net); after[kind] = after.get(kind, 0) + sign
+    if not after[kind]: del after[kind]
+    edge = (kind, frozenset((net if sign > 0 else after).items()))
+    flow = dict(flow); flow[edge] = flow.get(edge, 0) + sign
+    if not flow[edge]: del flow[edge]
+    return after, flow
+def flips(n):                                                  # n sides: odd flips forwards, even flips backwards
+    return lambda w: [(s, s, 1 if len(w) % 2 == 0 else -1) for s in range(n) if not w or w[-1] != s]
+def rolls(w):                                                  # w lists the faces, starting with face 0
+    return [(h, (min(w[-1], h), max(w[-1], h)), 1 if w[-1] < h else -1)
+            for h in range(4) if h != w[-1] and (len(w) < 2 or h != w[-2])]
+def balanced(steps, start, most):
+    """How many balanced lists there are of each length up to most."""
+    level, found = [(start, {}, {})], Counter()
+    def bag(level):
+        d = {}
+        for w, net, flow in level: d.setdefault(frozenset(flow.items()), []).append(w)
+        return d
+    first = bag(level)
+    for k in range(1, most//2 + 1):
+        level = [(w + (x,), *cross(net, flow, kind, sign)) for w, net, flow in level for x, kind, sign in steps(w)]
+        second = bag(level)
+        for key, ws in second.items():                         # lengths 2k (balanced walks have even length)
+            found[2*k] += sum(join(v, w, start) for v in ws for w in ws)
+    return {k: c for k, c in found.items() if c}
+def join(v, w, start):
+    """Is v followed by w backwards free of an undone step?"""
+    return v[-1] != w[-1] if not start else v[-1] == w[-1] and v[-2] != w[-2]
+def is_balanced(steps, w, start):
+    net, flow, u = {}, {}, start
+    for x in w[len(start):]:
+        kind, sign = {y: (kind, sign) for y, kind, sign in steps(u)}[x]      # KeyError if a step is undone
+        net, flow = cross(net, flow, kind, sign); u += (x,)
+    return not flow
+
+# 2. Flips in exact numbers. A number is x + y*sqrt(-D), kept as (x, y) with fractions x and y.
+class Plane:
+    def __init__(self, D=1): self.D = D
+    def mul(self, a, b): return (a[0]*b[0] - self.D*a[1]*b[1], a[0]*b[1] + a[1]*b[0])
+    def bar(self, a): return (a[0], -a[1])
+    def div(self, a, b):
+        n = b[0]*b[0] + self.D*b[1]*b[1]; c = self.mul(a, self.bar(b)); return (c[0]/n, c[1]/n)
+    def add(self, a, b): return (a[0]+b[0], a[1]+b[1])
+    def sub(self, a, b): return (a[0]-b[0], a[1]-b[1])
+    def mirror(self, P, R):
+        """(u, t) for the mirror z -> u bar(z) + t in the line through P and R."""
+        d = self.sub(R, P); u = self.div(d, self.bar(d)); return u, self.sub(P, self.mul(u, self.bar(P)))
+    def flip(self, T, i):
+        u, t = self.mirror(T[i], T[(i+1) % len(T)])
+        return [self.add(self.mul(u, self.bar(z)), t) for z in T]
+def number(x): return (Q(x[0]), Q(x[1]))
+def home_lists(T, most, D=1):
+    """How many lists of each even length up to most bring T home (after an odd number it lies on its other face)."""
+    E = Plane(D); T = [number(z) for z in T]; n = len(T); M = [E.mirror(T[i], T[(i+1) % n]) for i in range(n)]
+    level, found = [((), (Q(1), Q(0)), (Q(0), Q(0)))], {}
+    for k in range(1, most//2 + 1):
+        new = []
+        for w, m, p in level:
+            for s in range(n):
+                if w and w[-1] == s: continue
+                u, t = M[s]
+                if len(w) % 2 == 0: new.append((w+(s,), E.mul(m, u), E.add(p, E.mul(m, t))))
+                else: new.append((w+(s,), E.mul(m, E.bar(u)), E.add(p, E.mul(m, E.bar(t)))))
+        level = new; places = {}
+        for w, m, p in level: places.setdefault((m, p), Counter())[w[-1]] += 1
+        c = sum(sum(x.values())**2 - sum(y*y for y in x.values()) for x in places.values())
+        if c: found[2*k] = c
+    return found
+
+# 3. Rolling a tetrahedron. L[i, j] is the length of the edge between corners i and j; face f misses corner f.
+ROUND = {0: (1, 2, 3), 1: (0, 3, 2), 2: (0, 1, 3), 3: (0, 2, 1)}             # all faces the same way round
+def roll_motions(L, root):
+    """E[f, h] = (u, t): the motion z -> u z + t that takes the drawing of face h to where it lands from face f."""
+    E = Plane(); F, R = {}, {}; side = lambda i, j: L[min(i, j), max(i, j)]
+    for f, (i, j, k) in ROUND.items():
+        a, b, c = side(i, j), side(i, k), side(j, k); x = (a*a + b*b - c*c)/(2*a)
+        F[f] = {i: (a*0, a*0), j: (a, a*0), k: (x, root(b*b - x*x))}
+    for f, h in itertools.permutations(range(4), 2):
+        v, w = [x for x in range(4) if x not in (f, h)]
+        u = E.div(E.sub(F[f][v], F[f][w]), E.sub(F[h][v], F[h][w])); R[f, h] = (u, E.sub(F[f][v], E.mul(u, F[h][v])))
+    return R
+def follow(R, w, one):
+    E = Plane(); m, p = (one, one*0), (one*0, one*0)
+    for f, h in zip(w, w[1:]): u, t = R[f, h]; m, p = E.mul(m, u), E.add(p, E.mul(m, t))
+    return m, p
+def home_rolls(L, most):
+    E = Plane(); R = roll_motions(L, exact_root); found = {}
+    def places(level):
+        d = {}
+        for w, m, p in level: d.setdefault((w[-1], m, p), Counter())[w[-2] if len(w) > 1 else None] += 1
+        return d
+    level = [((0,), (Q(1), Q(0)), (Q(0), Q(0)))]; old = places(level)
+    for k in range(1, most//2 + 1):
+        level = [(w+(h,), E.mul(m, R[w[-1], h][0]), E.add(p, E.mul(m, R[w[-1], h][1])))
+                 for w, m, p in level for h in range(4) if h != w[-1] and (len(w) < 2 or h != w[-2])]
+        new = places(level)
+        for length, a, b in ((2*k-1, old, new), (2*k, new, new)):
+            c = sum(x*y for key in a if key in b for i, x in a[key].items() for j, y in b[key].items() if i != j)
+            if c: found[length] = c
+        old = new
+    return found
+def exact_root(q):
+    r = Q(math.isqrt(q.numerator), math.isqrt(q.denominator)); assert r*r == q; return r
+
+# 4. One-parameter families of triangles. The corner between sides 0 and 1 is at 0, so a place is (m, D) with
+# m = u^c and D = the sum of N(c', 2) u^c', both polynomials in x. A key (i, j) stands for z^i x^j, z^q = 1.
+def cyclotomic(q):
+    P = [-1] + [0]*(q-1) + [1]                             # x^q - 1, lowest power first
+    for d in range(1, q):
+        if q % d == 0: P = divide(P, cyclotomic(d))[0]
+    return P
+def divide(P, M):
+    P, out = list(P), [0]*max(len(P)-len(M)+1, 0)
+    for k in reversed(range(len(out))):
+        out[k] = c = P[k+len(M)-1]
+        for i, m in enumerate(M): P[k+i] -= c*m
+    return out, P[:len(M)-1]
+def family(u, q, most):
+    """How many lists of each even length up to most bring the whole family home; u[s] = (i, j) as above."""
+    M = cyclotomic(q); level, found = [((), (0, 0), {})], {}
+    move = lambda m, s, sign: ((m[0] + sign*u[s][0]) % q, m[1] + sign*u[s][1])
+    def reduced(D):
+        rows = {}
+        for (i, j), c in D.items(): rows.setdefault(j, [0]*q)[i] += c
+        rows = {j: tuple(divide(r, M)[1]) for j, r in rows.items()}
+        return frozenset((j, r) for j, r in rows.items() if any(r))
+    for k in range(1, most//2 + 1):
+        new, places = [], {}
+        for w, m, D in level:
+            sign = 1 if len(w) % 2 == 0 else -1
+            for s in range(3):
+                if w and w[-1] == s: continue
+                after = move(m, s, sign); E = dict(D)
+                if s == 2: e = m if sign > 0 else after; E[e] = E.get(e, 0) + sign
+                new.append((w + (s,), after, E))
+        level = new
+        for w, m, D in level: places.setdefault((m, reduced(D)), Counter())[w[-1]] += 1
+        c = sum(sum(x.values())**2 - sum(y*y for y in x.values()) for x in places.values())
+        if c: found[2*k] = c
+    return found
+
+def volume_squared(L):
+    """144 times the square of the volume of the tetrahedron with edge lengths L; it exists if this is positive."""
+    a, b, c = L[0,1]**2, L[0,2]**2, L[0,3]**2; x, y, z = a+b-L[1,2]**2, a+c-L[1,3]**2, b+c-L[2,3]**2
+    return 4*a*b*c + x*y*z - a*z*z - b*y*y - c*x*x
+
+if __name__ == '__main__':
+    random.seed(1)
+    print('1. balanced lists, by length')
+    print('   3 sides, up to 22:', balanced(flips(3), (), 22))
+    print('   4 sides, up to 20:', balanced(flips(4), (), 20))
+    print('   rolls from face 0, up to 30:', balanced(rolls, (0,), 30))
+    print('   the three printed lists are balanced:', is_balanced(flips(3), W22, ()), is_balanced(flips(4), W20, ()),
+          is_balanced(rolls, W30, (0,)))
+    turns = lambda w, n: {tuple(p[x] for x in v[k:] + v[:k]) for v in (w, w[::-1]) for k in range(len(w))
+                          for p in itertools.permutations(range(n))}
+    print('   renamed, started elsewhere, read backwards:', len(turns(W22, 3)), len(turns(W20, 4)),
+          sum(w[0] == 0 for w in turns(W30[:-1], 4)))
+    print('   the relation printed by Isola and Piergallini is one of them:',
+          tuple(int(x)-1 for x in '1231312312132131321323') in turns(W22, 3))
+    print('2. lists that bring one shape home, by length, exact')
+    for name, T, D, most in (
+            ('triangle (0,0) (14,0) (5,12), sides 14, 15, 13', [(0,0), (14,0), (5,12)], 1, 22),
+            ('isosceles triangle (0,0) (6,0) (3,7)', [(0,0), (6,0), (3,7)], 1, 14),
+            ('isosceles triangle (0,0) (2,0) (1,5)', [(0,0), (2,0), (1,5)], 1, 14),
+            ('isosceles triangle (0,0) (10,0) (5,3)', [(0,0), (10,0), (5,3)], 1, 14),
+            ('triangle (0,0) (4,0) (0,3), sides 4, 5, 3', [(0,0), (4,0), (0,3)], 1, 4),
+            ('equilateral triangle', [(0,0), (2,0), (1,1)], 3, 6),
+            ('four sides (0,0) (5,1) (7,5) (0,4)', [(0,0), (5,1), (7,5), (0,4)], 1, 20)):
+        print('  ', name + ', up to', str(most) + ':', home_lists(T, most, D))
+    L = {(0,1): 29, (0,2): 52, (1,2): 75, (0,3): 110, (1,3): 117, (2,3): 102}   # the four areas are whole numbers
+    assert volume_squared(L) > 0
+    print('3. rolls that bring the tetrahedron with these edges home, up to 30, exact')
+    print('  ', L, home_rolls({e: Q(x) for e, x in L.items()}, 30))
+    print('4. lists that bring a whole family of triangles home, by length, exact')
+    for q in range(2, 11):
+        print('   one angle pi/%d, up to %d:' % (q, 2*q), family([(0,0), (1,0), (0,1)], q, 2*q))
+    print('   isosceles, up to 14:', family([(0,1), (0,-1), (0,0)], 1, 14))
+    print('   all triangles with one angle pi/11, up to 22:', family([(0,0), (1,0), (0,1)], 11, 22))
+    E = Plane(); tried = 0
+    while tried < 1000:
+        n = random.randint(3, 9)
+        T = [tuple(Q(random.randint(-50, 50), random.randint(1, 9)) for _ in range(2)) for _ in range(n)]
+        if any(T[i] == T[i-1] for i in range(n)): continue
+        names = random.sample(range(n), min(n, 4))
+        for word in [W22] + [W20]*(n > 3):
+            X = T
+            for s in word: X = E.flip(X, names[s])
+            assert X == T
+        tried += 1
+    print('5.', tried, 'random shapes with 3 to 9 corners, exact: home after the 22, and after the 20 if n > 3')
+    worst = 0
+    for _ in range(1000):
+        P = [[random.random() for _ in range(3)] for _ in range(4)]
+        R = roll_motions({(i, j): math.dist(P[i], P[j]) for i, j in itertools.combinations(range(4), 2)}, math.sqrt)
+        m, p = follow(R, W30, 1.0); worst = max(worst, abs(m[0]-1), abs(m[1]), abs(p[0]), abs(p[1]))
+    print('6. 1000 random tetrahedra, floating point: farthest from home after the 30: %.0e' % worst)
+\end{progcode}
+\end{document}

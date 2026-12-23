@@ -1,0 +1,931 @@
+% Compile with tectonic or XeLaTeX.
+% Shared preamble: engine tectonic (XeTeX), A4.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=27mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype,booktabs,enumitem,tikz,listings,needspace}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdfauthor={},pdfcreator={},pdfproducer={}}
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{observation}[theorem]{Observation}
+\newtheorem{question}[theorem]{Question}
+% Status marks printed after a statement's number: \status{Lean}, \status{paper}, \status{computed}
+\newcommand{\status}[1]{\textnormal{\small[#1]}}
+\lstset{basicstyle=\ttfamily\footnotesize,columns=fullflexible,keepspaces=true,breaklines=true,showstringspaces=false}
+\setlist{itemsep=2pt,topsep=4pt}
+\frenchspacing
+\usepackage{fancyvrb,fontspec}
+\newfontfamily\leanfont{DejaVuSansMono.ttf}[Scale=0.66]
+\newfontfamily\progfont{DejaVuSansMono.ttf}[Scale=0.575]
+\DefineVerbatimEnvironment{progcode}{Verbatim}{formatcom=\progfont,xleftmargin=0pt,baselinestretch=0.85}
+\DefineVerbatimEnvironment{leancode}{Verbatim}{formatcom=\leanfont,xleftmargin=0pt,baselinestretch=0.9}
+
+\hypersetup{pdftitle={A deck that learns to count},pdfsubject={},pdfkeywords={}}
+\newcommand{\dk}[1]{\mbox{\texttt{#1}}}
+\newcommand{\bell}{\mathrm{Bell}}
+\newcommand{\fl}[1]{\left\lfloor #1\right\rfloor}
+\title{A deck that learns to count:\\ a list of all loops of a rule for coloured cards}
+\author{Prepared by AI agents}
+\date{Version of 23 December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+\noindent
+Take the top card of a deck of coloured cards and put it back below the bottom-most card of its colour, with one other card between them; repeat. Every deck ends in a loop. Pontus von Br\"omssen conjectured in 2023 (OEIS A360360) that the length of every loop is a power of two, and that for $n\ne2$ cards the longest loop has $2^{\lfloor(n-1)/2\rfloor}$ moves. Both conjectures were proved before this text, in a French document that the channel \emph{Savoir Connaissance} published in November 2026. We give a second proof, found without knowledge of the first. Its main step is the same: in a loop of more than two moves, taking out the colour that comes back soonest halves the length. This text is about what one gets by reading that step backwards: a list of all loops, each of them once, with the exact conditions on the numbers of cards. From the list we count the longest loops and find the longest loop for a given number of colours. We also show that the way to the loop can take at least $2^{(n-1)/2}$ moves for $n\ge4$, and that with $g\ge1$ cards between instead of one there are, in decks that are large enough, loops of $(g+1)^k$ moves for every~$k$. The two conjectures are also checked in the proof assistant Lean.
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+
+A deck of coloured cards lies on the table. Take the top card, look for the bottom-most card of the same colour, and put the card back below that one, with one other card between them. If nothing lies below the bottom-most card of that colour, the top card goes to the bottom; if no other card has its colour, it goes one step down. Then do the same with the new top card, and so on. Cards of the same colour are alike.
+
+There are only finitely many arrangements of the given cards, so the deck sooner or later repeats itself and runs in a loop. Written with the top card on the left, the deck \dk{0120323} is back after eight moves:
+\begin{equation}\label{eq:ex}
+\begin{aligned}
+&\dk{0120323}\to\dk{1203023}\to\dk{2103023}\to\dk{1030232}\to\dk{0130232}\\
+&\to\dk{1302032}\to\dk{3102032}\to\dk{1020323}\to\dk{0120323}.
+\end{aligned}
+\end{equation}
+This example is from the entry A360360 \cite{A360360} of the On-Line Encyclopedia of Integer Sequences (OEIS), in which Pontus von Br\"omssen introduced the rule in 2023 and stated two conjectures: every loop has a power of two as its length, and the longest loop for $n\ne2$ cards has $2^{\lfloor(n-1)/2\rfloor}$ moves. For $52$ cards this is $2^{25}=33\,554\,432$ moves.
+
+Both conjectures are proved in a French text of ten pages \cite{SC}, published on 17~November 2026 by the YouTube channel \emph{Savoir Connaissance} together with a video. So they were settled before this text was written. We prove them again (Theorems~\ref{thm:power} and~\ref{thm:longest}), because everything else here rests on the proof. We found our proof without knowing the first one, and its main step is the same; Section~\ref{sec:related} compares the two.
+
+The colours on top in \eqref{eq:ex} show the reason. They are $0,1,2,1,0,1,3,1$. Colour $1$ comes at every second move. Without it, $0,2,0,3$ is left, where colour $0$ comes at every second move, and without that, $2,3$. This is the pattern of the marks on a ruler, or of the digits that change when one counts in binary; \cite{SC} calls it the hidden binary counter. It is the same on every loop of more than two moves: some colour is on top at every second move, and if it is taken out, the other cards follow the same rule at half the speed.
+
+\paragraph{What this text adds.} For loops on which all cards move, the French text observes that the colours are nested in each other and that not all numbers of cards are possible, and it says how many such loops there are for $2$ to $11$ cards. It leaves the exact conditions and the count open. We give
+\begin{itemize}
+\item the list of all loops, each of them once, with the exact conditions (Theorem~\ref{thm:all} and Corollary~\ref{cor:full}), and what can be counted from it (Proposition~\ref{prop:count});
+\item the greatest length for decks with at most $q$ colours (Proposition~\ref{prop:colours});
+\item lower bounds for the longest way to the loop, and its value for $15$ cards (Section~\ref{sec:runup} and Question~\ref{q:run});
+\item loops for the rule with $g$ cards between (Section~\ref{sec:g});
+\item a proof of the two conjectures that is checked by Lean (Appendix~\ref{app:lean}).
+\end{itemize}
+
+\paragraph{Overview.}
+Section~\ref{sec:rule} contains the rule and the two theorems, Sections~\ref{sec:loose} to~\ref{sec:out} our proof that the lengths are powers of two, and Section~\ref{sec:weave} the longest loop. Section~\ref{sec:all} lists all loops and draws conclusions from the list. Section~\ref{sec:runup} is about the way to the loop, Section~\ref{sec:g} about other numbers of cards between. Section~\ref{sec:computed} says what was computed and Section~\ref{sec:related} what was searched; open questions, the program and the Lean statements follow.
+
+\paragraph{How each statement is supported.}
+After the number of each theorem, proposition, lemma, corollary and observation there is one of these marks; Theorem~\ref{thm:run} has one for each part and Theorem~\ref{thm:power} one for each sentence. The word ``known'' before the mark means that the statement was proved in \cite{SC} before. Definitions, examples and questions carry none.
+\begin{itemize}
+\item \status{Lean, paper}: the statement is proved in this text, and a formal version of it has also been checked by the proof assistant Lean~4. The formal statements are printed in Appendix~\ref{app:lean} so that they can be compared with the text. The formal proofs are not printed; the Lean files are in the folder \texttt{lean} beside this document. A reader who has only this document should therefore rely on the proof in the text.
+\item \status{paper}: the statement is proved in this text. The formal proof of the two conjectures contains versions of the lemmas of Sections~\ref{sec:loose} to~\ref{sec:out}, and of Section~\ref{sec:weave} as far as Theorem~\ref{thm:longest} needs them, but not in the words printed here, so we do not mark them as checked by Lean.
+\item \status{paper, computed}: proved in this text, except that the proof uses the walks of two single decks, which the program in Appendix~\ref{app:program} follows.
+\item \status{computed}: the statement is the outcome of a computation in the stated range and nothing more.
+\end{itemize}
+No proof but that of Theorem~\ref{thm:run}(ii) depends on a computation. As an additional test, the program compares the statements listed in Section~\ref{sec:computed} with direct computation in the ranges given there.
+
+\paragraph{What is known.}
+Theorems~\ref{thm:power} and~\ref{thm:longest} are conjectures by Pontus von Br\"omssen \cite{A360360}, and \cite{SC} proved them first. The ruler pattern (Corollary~\ref{cor:ruler}) is proved there as well, and so are the main step of our proof (Section~\ref{sec:out}), the step of weaving a colour in (Section~\ref{sec:weave}) and the nested form of the loops on which all cards move. We found no earlier statement of the results listed above under ``What this text adds''. Section~\ref{sec:related} says what was searched; the search was limited, and the proofs are short, so there may be earlier ones.
+
+\section{The rule and the two theorems}\label{sec:rule}
+
+\begin{definition}\label{def:rule}
+A \emph{deck} is a row of $n\ge1$ cards, each with a colour. The card on top is at \emph{place} $0$, the card at the bottom at place $n-1$. Two decks are equal if they have the same colours at the same places. For a deck $x$ let $p(x)$ be the place of the bottom-most card with the colour of the top card; the top card itself counts, so $p(x)=0$ if no other card has its colour. We call $p(x)$ the \emph{place found} in~$x$.
+
+In one \emph{move} the top card is taken off and lands at place
+\[
+\min(p(x)+1,\;n-1).
+\]
+The cards that were at the places $1,2,\dots$ up to this place go up by one place each; all others stay. The new deck is $M(x)$.
+\end{definition}
+
+If $p(x)\le n-2$, the card that lands has exactly one card between itself and the card formerly at place $p(x)$, which is now at $p(x)-1$ (for $p(x)=0$ it has just moved below one other card). If $p(x)=n-1$, it lands at the bottom. A deck of one card stays as it is. For $n\ge2$ the card at place $1$ is always the next top card.
+
+\begin{definition}\label{def:loop}
+The \emph{walk} from $x$ is the sequence $x,M(x),M^2(x),\dots$. The deck $x$ is \emph{on a loop} of length $T\ge1$ if $M^T(x)=x$ and $M^s(x)\ne x$ for $0<s<T$; the loop is the set of the $T$ decks $x,\dots,M^{T-1}(x)$. All of them are on a loop of the same length. The \emph{run-up} of $x$ is the least $r\ge0$ for which $M^r(x)$ is on a loop.
+\end{definition}
+
+\begin{proposition}[\status{Lean, paper}]\label{prop:ends}
+Every walk reaches a loop.
+\end{proposition}
+\begin{proof}
+The decks of the walk consist of the same cards, so there are finitely many, and $M^s(x)=M^t(x)$ for some $s<t$. Then $M^s(x)$ is on a loop.
+\end{proof}
+
+\begin{theorem}[known, {\cite[Th\'eor\`eme~A]{SC}}; \status{Lean, paper} and \status{paper}]\label{thm:power}
+The length of every loop is a power of two. More precisely, if $k$ is the number of colours that come on top on the loop, then its length is $2^{k-1}$.
+\end{theorem}
+
+\begin{theorem}[known, {\cite[Th\'eor\`eme~B]{SC}}; \status{Lean, paper}]\label{thm:longest}
+For $n\ge1$, $n\ne2$, the longest loop among all decks of $n$ cards has $2^{\lfloor(n-1)/2\rfloor}$ moves. For $n=2$ it has $2$ moves.
+\end{theorem}
+
+The first sentence of Theorem~\ref{thm:power} is the conjecture. The second is sharper; we took it from \cite{SC}, and it follows from our proof as well. Only the first is checked by Lean. Theorem~\ref{thm:power} is proved at the end of Section~\ref{sec:out}, Theorem~\ref{thm:longest} in Section~\ref{sec:weave}. We shall often use how the cards of one colour move. Let $x$ be a deck with $n\ge2$ cards, let $c$ be the colour of its top card and $p=p(x)$, and let $s$ be the place of the bottom-most card of a colour $b$ that occurs in~$x$.
+\begin{equation}\label{eq:follow}
+\text{If $b\ne c$, it is at $s-1$ after the move if $s\le p+1$, and still at $s$ if $s>p+1$.}
+\end{equation}
+If $b=c$, so that $s=p$, the bottom-most card of colour $b$ is at place $\min(s+1,n-1)$ after the move, since the card that lands is lower than all others of its colour.
+
+\section{Loose pairs}\label{sec:loose}
+
+The aim of this section is Lemma~\ref{lem:nopair}: on a loop with at least two colours, no colour comes on top twice in a row. For loops on which all cards move this is \cite[Lemme~3]{SC}, and with \cite[Lemme~1]{SC} the same follows for every loop; the proof here is a different one.
+
+\begin{definition}
+The cards at the places $i$ and $i+1$ of a deck are a \emph{loose pair} if they have the same colour and some card at a place greater than $i+1$ has another colour.
+\end{definition}
+
+\begin{lemma}[\status{paper}]\label{lem:loose}
+A move never increases the number of loose pairs. If the cards at places $0$ and $1$ are a loose pair, the number decreases.
+\end{lemma}
+\begin{proof}
+For $n=1$ there is nothing to show. Let $c$ be the colour of the top card and $p$ the place found.
+
+\emph{Case $p\le n-2$.} The card lands at place $p+1$. The card just above it was at place $p+1$ before, and the card just below it, if there is one, at place $p+2$. Neither has colour $c$, as both lay below the bottom-most card of this colour. So the landed card belongs to no pair of equal neighbours. Every other pair of neighbours after the move was a pair of neighbours before; its cards have gone up one place if they are above the landed card, and have stayed if they are below it. Consider such a pair that is loose after the move. If it is below the landed card, the cards below the pair are the same as before, so it was loose before. If it is above, its cards were at places $i,i+1$ with $1\le i\le p$. As the cards at $p$ and $p+1$ have different colours, $i+1\le p$. So the pair had below it the card at place $p+1$, which does not have colour $c$, and either contained the card of colour $c$ at place $p$ or had it below it. If the pair has colour $c$, the first card shows that it was loose; if not, then the second does.
+
+\emph{Case $p=n-1$.} The card lands at the bottom, and the bottom card had colour $c$ already. The last two cards after the move are not a loose pair, because nothing lies below them. Any other pair of neighbours was a pair before. Suppose it is loose after the move. If it contained the old bottom card, it has colour $c$, and only the landed card, of colour $c$, lies below it, so it is not loose. So the old bottom card was below the pair. The cards below it are now those from before and one more of colour $c$; as a card of colour $c$ was there already, the pair was loose before.
+
+So the loose pairs after the move come from different loose pairs before it, and none of them comes from the pair at places $0$ and $1$, whose upper card was taken away.
+\end{proof}
+
+\begin{lemma}[\status{paper}]\label{lem:nopair}
+If a deck on a loop has the same colour at the places $0$ and $1$, then all its cards have this colour.
+\end{lemma}
+\begin{proof}
+Around the loop the number of loose pairs returns to its value, so by Lemma~\ref{lem:loose} it never decreases. So the pair on top is not loose: no card below it has another colour than its two cards.
+\end{proof}
+
+\section{The colour that comes back soonest}\label{sec:soonest}
+
+\begin{definition}\label{def:S}
+The \emph{least place} $S$ of a loop is the smallest place found in its decks. 
+\end{definition}
+
+If all cards have one colour, the loop has length $1$ and $S=n-1$. \emph{In the rest of this section and in the next we consider a deck on a loop with at least two colours.} By Lemma~\ref{lem:nopair}, colours that are on top one directly after the other are different.
+
+The colour $a$ chosen below is the one that comes back soonest. In the case of Lemma~\ref{lem:rest} it is, at every time, the colour whose bottom-most card is highest in the deck, and so the \emph{couleur haute} of \cite{SC}. That this colour stays the same, and that its cards lie at every second place, is \cite[Lemmes~5 and~6]{SC}, stated there for loops with at least three colours on which all cards move.
+
+We number the moves so that $S$ is found in the deck at time~$0$, and call the colour of its top card~$a$. The deck at time $t$ is the deck after $t$ moves.
+
+\begin{lemma}[\status{paper}]\label{lem:climb}
+In every deck of the loop the following holds.
+\begin{enumerate}[label=(\roman*)]
+\item The bottom-most card of a colour is never at a place smaller than $S$.
+\item If the bottom-most card of a colour $b$ is at place $S$, then $b$ is on top.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(i) Let $s$ be the smallest place at which the bottom-most card of any colour ever lies on the loop, and suppose $s<S$. Let this be the case for the colour $b$ at time $t$. Then $b$ is not on top, by the definition of $S$. In particular $s\ge1$. The place $p$ found at time $t$ is at least $S>s$, so by \eqref{eq:follow} the bottom-most card of colour $b$ is at place $s-1$ after the move. This contradicts the choice of~$s$.
+
+(ii) Suppose $b$ is not on top. Then $S\ge1$, and the place found is $p\ge S$, so by \eqref{eq:follow} the bottom-most card of colour $b$ is at place $S-1$ after the move, against~(i).
+\end{proof}
+
+\begin{lemma}[\status{paper}]\label{lem:two}
+If the bottom-most card of a colour $b$ is at place $S$ at time $t$, then $S\le n-2$, and the bottom-most card of this colour is at place $S+1$ at time $t+1$ and at place $S$ at time $t+2$. Hence $b$ is on top at the times $t,t+2,t+4,\dots$ and not on top at $t+1,t+3,\dots$.
+\end{lemma}
+\begin{proof}
+By Lemma~\ref{lem:climb}(ii) $b$ is on top at time $t$. At time $t+1$ another colour $c$ is on top, and the place $p$ found is at least $S$. If $S$ were $n-1$, the bottom-most card of colour $b$ would be at place $n-1$ at time $t+1$, and $p\ge n-1$ would put a card of colour $c$ there as well. So $S\le n-2$, and the bottom-most card of colour $b$ is at place $S+1$ at time $t+1$. Since $S+1\le p+1$, it is at place $S$ at time $t+2$ by \eqref{eq:follow}. Now the same holds from time $t+2$ on.
+\end{proof}
+
+\begin{lemma}[\status{paper}]\label{lem:slide}
+Let $t\ge0$ be a time.
+\begin{enumerate}[label=(\roman*)]
+\item For $0\le i\le S+1$ the card at place $i$ at time $t$ is the top card at time $t+i$.
+\item Colour $a$ is on top exactly at the even times, and the length of the loop is even.
+\item $S$ is even. At every even time the cards of colour $a$ are exactly those at the places $0,2,4,\dots,S$; at every odd time they are exactly those at the places $1,3,\dots,S+1$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+By Lemma~\ref{lem:two}, applied to $a$ at time~$0$, we have $S+1\le n-1$ and (ii); the length is even since the deck at time~$0$ has $a$ on top. Every place found is at least $S$, so every card lands at place $S+1$ or below. Hence a card at a place $i$ with $1\le i\le S+1$ goes up one place in every move until it is on top. This is~(i).
+
+At an even time $t$ the card at place $i\le S$ is on top at time $t+i$, so it has colour $a$ exactly if $i$ is even. By Lemma~\ref{lem:two} the bottom-most card of colour $a$ is at place $S$. So $S$ is even, and there is no card of colour $a$ below. In the next move the card on top goes to place $S+1$ and the others go up by one place, which gives the statement for odd times.
+\end{proof}
+
+\section{Taking a colour out}\label{sec:out}
+
+By Lemma~\ref{lem:slide} another colour than $a$ is on top at each odd time. There are two cases.
+
+\begin{lemma}[\status{paper}]\label{lem:flat}
+Suppose that at some odd time the place found is $S$. Then the loop has length $2$, and its two decks begin with $acac\cdots ac$ and $caca\cdots ca$ on the places $0,\dots,S+1$ for some colour $c\ne a$. All other cards have other colours and never move.
+\end{lemma}
+\begin{proof}
+Let $c$ be the colour on top at this odd time $t$. By Lemma~\ref{lem:two}, applied to $c$, this colour is on top at all odd times from $t$ on, so at all odd times, and $c\neq a$. By Lemma~\ref{lem:slide}(i) the cards at the places $0,\dots,S+1$ at time $t$ are $caca\cdots ca$; this is an even number of cards. The bottom-most cards of $c$ and $a$ are at $S$ and $S+1$, so there are no others of these colours. Now $c$ is on top with place found $S$ and lands at $S+1$, which gives $acac\cdots ac$; then the same happens with $a$ on top. So after two moves the deck is the same.
+\end{proof}
+
+If the assumption of Lemma~\ref{lem:flat} does not hold, then at every odd time the place found is
+\begin{equation}\label{eq:star}
+p\ge S+2 .
+\end{equation}
+For $p\ge S$ by definition, $p\ne S$ by assumption, and at $S+1$ there is a card of colour $a$ by Lemma~\ref{lem:slide}(iii), which is not on top. In this case take, at each time, all cards of colour $a$ out of the deck and call the row of the other cards, in the same order, the \emph{rest} at this time. It is not empty. The next lemma is the main step of the proof; in \cite{SC} it is Lemme~7 with Proposition~8.
+
+\begin{lemma}[\status{paper}]\label{lem:rest}
+Suppose \eqref{eq:star} holds at all odd times. Let $j=S/2+1$ be the number of cards of colour $a$.
+\begin{enumerate}[label=(\roman*)]
+\item In two moves of the deck, from an even time to the next, the rest makes exactly one move by the rule.
+\item The rest is on a loop. If its length is $T'$, the loop of the deck has length $2T'$.
+\item The least place of the loop of the rest is at least $j$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(i) When a card of colour $a$ moves, at an even time, the rest does not change. At the following odd time let $c$ be the colour on top and $p$ the place found. By \eqref{eq:star} and Lemma~\ref{lem:slide}(iii) all $j$ cards of colour $a$ are above place $p$. So in the rest the bottom-most card of colour $c$ is at place $p-j$, and the cards below it are the same in the deck and in the rest. If there are such cards, the card of colour $c$ lands directly below the first of them, both in the deck and by the rule in the rest; if there are none, it lands at the bottom of both.
+
+(ii) The rest returns when the deck does, so it is on a loop. The deck can only be the same again after an even number $2i$ of moves, because $a$ is on top only at even times. If it is, the rest is the same after $i$ moves, so $i$ is a multiple of $T'$. Conversely, after $2T'$ moves the rest is the same and, by Lemma~\ref{lem:slide}(iii), the cards of colour $a$ are at the same places, so the deck is the same.
+
+(iii) By the proof of (i) the places found in the rest are the numbers $p-j\ge S+2-j=j$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:power}]
+We prove the second sentence, which contains the first, by induction on the number of cards. If all cards have one colour, then $k=1$ and the length is $1$. In the case of Lemma~\ref{lem:flat} the length is $2$, and exactly the colours $a$ and $c$ come on top, so $k=2$. In the case of Lemma~\ref{lem:rest} colour $a$ is on top at the even times. At an odd time the top card does not have colour $a$, so it is also the top card of the rest. The rest makes its moves at the odd times, so the colours on top at these times are those that come on top on the loop of the rest. So there are $k-1$ of them, the loop of the rest has length $2^{k-2}$ by induction, and that of the deck has length $2^{k-1}$.
+\end{proof}
+
+\needspace{12\baselineskip}
+\begin{example}\label{ex:table}
+In \eqref{eq:ex} colour \dk1 is $a$, with $S=0$. The decks at even times, their rest, and the rest of the rest, from which colour \dk0 (with $S=2$) is taken out:
+\begin{center}
+\begin{tabular}{rccc}
+\toprule
+time & deck & without \dk1 & without \dk1 and \dk0\\
+\midrule
+$0$ & \dk{1020323} & \dk{020323} & \dk{2323}\\
+$2$ & \dk{1203023} & \dk{203023} & \\
+$4$ & \dk{1030232} & \dk{030232} & \dk{3232}\\
+$6$ & \dk{1302032} & \dk{302032} & \\
+$8$ & \dk{1020323} & \dk{020323} & \dk{2323}\\
+\bottomrule
+\end{tabular}
+\end{center}
+The last column is a loop of length $2$ as in Lemma~\ref{lem:flat}. Its cells at the times $2$ and $6$ are empty because these are odd times for the rest in the column before it.
+\end{example}
+
+\section{Weaving a colour in, and the longest loop}\label{sec:weave}
+
+The step of Lemma~\ref{lem:rest} can be reversed. One step of part~(i) of Lemma~\ref{lem:weave} is \cite[Lemme~7]{SC}, which is stated there for every deck, on a loop or not, with the same condition. We repeat it along the whole walk; parts~(ii) and~(iii), on the run-up and the places found, are not in \cite{SC}.
+
+\begin{definition}\label{def:weave}
+Let $x=x_0x_1\cdots x_{n-1}$ be a deck, $1\le j\le n-1$, and $a$ a colour that does not occur in $x$. \emph{Weaving in} $j$ cards of colour $a$ gives the deck
+\[
+w(x)=a\,x_0\,a\,x_1\cdots a\,x_{j-1}\,x_j\,x_{j+1}\cdots x_{n-1}
+\]
+with $n+j$ cards, in which colour $a$ is at the places $0,2,\dots,2j-2$. (The notation $w(x)$ does not show $j$ and~$a$.)
+\end{definition}
+
+\begin{lemma}[\status{paper}]\label{lem:weave}
+Let all places found on the walk from $x$ be at least $j\ge1$, and weave in $j$ cards of a colour $a$ that does not occur in $x$.
+\begin{enumerate}[label=(\roman*)]
+\item For all $t\ge0$ we have $M^{2t}(w(x))=w(M^t(x))$, and if the cards of colour $a$ are taken out of $M^{2t+1}(w(x))$, then $M^t(x)$ is left.
+\item If the walk from $x$ has run-up $r$ and ends in a loop of length $T$, then the walk from $w(x)$ has run-up $2r$ and ends in a loop of length $2T$.
+\item The places found on the walk from $w(x)$ are $2j-2$ at even times, and at odd times at least $2j$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+As $p(x)\ge j$, the deck $x$ has at least $j+1$ cards, so $w(x)$ is defined. In $w(x)$ the bottom-most card of colour $a$ is at place $2j-2$, and $x_{j-1}$ is below it. So the first move gives
+\[
+x_0\,a\,x_1\,a\cdots x_{j-1}\,a\,x_j\cdots x_{n-1},
+\]
+from which $x$ is left without colour $a$. The bottom-most card with the colour of $x_0$ was at place $p(x)\ge j$ in $x$. All $j$ cards of colour $a$ are above it, so it is now at place $p(x)+j\ge2j$, and below it lie the same cards as in $x$. So $x_0$ lands among the old cards where it lands in $x$, and below all cards of colour $a$. These go up to the places $0,2,\dots,2j-2$. So the second move gives $w(M(x))$. As the assumption holds for $M(x)$ too, (i) and (iii) follow by induction.
+
+(ii) Write $y_t=M^t(w(x))$. At even times colour $a$ is on top, at odd times it is not, so $y_s=y_t$ is possible only if $s-t$ is even. By (i), $y_{2t+2T}=y_{2t}$ if $t\ge r$, and $y_{2s}=y_{2t}$ or $y_{2s+1}=y_{2t+1}$ implies $M^s(x)=M^t(x)$. So the length of the loop is $2T$, and the run-up is at most $2r$. If it were smaller, then $r\ge1$ and $y_{2r-1}=y_{2r-1+2T}$, and so $M^{r-1}(x)=M^{r-1+T}(x)$, against the choice of~$r$.
+\end{proof}
+
+In particular, for a loop of length $T$ with least place $S$ and $1\le j\le S$, weaving $j$ cards into one of its decks gives a loop of length $2T$ with least place $2j-2$. This loop does not depend on the deck of the loop that was chosen, by~(i).
+
+\begin{lemma}[\status{paper}]\label{lem:bound}
+Let a loop of decks with $n$ cards have length $2^k$ and least place $S$. Then $n\ge2k+1$, or $n=2$ and $k=1$. If $S\ge1$, then $n\ge2k+2$.
+\end{lemma}
+\begin{proof}
+Induction on $n$. If all cards have one colour, then $k=0$, $n\ge1$ and $S=n-1$, so $n\ge2$ if $S\ge1$. In the case of Lemma~\ref{lem:flat}, $k=1$ and $n\ge S+2\ge2$. So $n=2$ or $n\ge3=2k+1$; and if $S\ge1$, then $S\ge2$ because $S$ is even, so $n\ge4=2k+2$. In the case of Lemma~\ref{lem:rest} the rest has $n-j$ cards with $j=S/2+1$, its loop has length $2^{k-1}$, and its least place is at least $j\ge1$. By induction $n-j\ge2(k-1)+2=2k$. So $n\ge2k+1$; and if $S\ge1$, then $S\ge2$, $j\ge2$ and $n\ge2k+2$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:longest}]
+By Theorem~\ref{thm:power} and Lemma~\ref{lem:bound} no loop for $n\ne2$ is longer than $2^{\lfloor(n-1)/2\rfloor}$, and none for $n=2$ is longer than~$2$. The decks \dk0, \dk{01}, \dk{012}, \dk{0122} are on loops of length $1,2,2,2$. For $n\ge5$ start with \dk{0101} if $n$ is odd and with \dk{01012} if $n$ is even. These are on loops of length $2$ with $S=2$. Weave in two cards of a new colour, $\fl{(n-5)/2}$ times; by Lemma~\ref{lem:weave} the least place is $2$ after each time, so this is allowed. Then $n-1$ cards are used. At last weave in one card of a new colour. The length is
+\[
+2\cdot2^{\lfloor(n-5)/2\rfloor}\cdot2=2^{\lfloor(n-1)/2\rfloor}.\qedhere
+\]
+\end{proof}
+
+For example, weaving two cards \dk2 into \dk{0101} gives \dk{202101}, and then one card \dk3 gives the deck \dk{3202101} of $7$ cards, on a loop of $8$ moves. For odd $n\ge5$ the decks of this proof are, up to the names of the colours, those of \cite[Proposition~9]{SC}. For even $n\ge6$ they are different; there are three longest loops then, by Proposition~\ref{prop:count}(iii).
+
+\section{All loops}\label{sec:all}
+
+That the colours are nested in each other is noted in \cite[Remarque~1]{SC} for loops on which all cards move. The next theorem says which numbers of cards are possible, and that no loop is described twice. Corollary~\ref{cor:full} puts the conditions into the form used there.
+
+\begin{theorem}[\status{paper}]\label{thm:all}
+Every loop is obtained in the following way, and in one way only. Start with the loop of
+\begin{enumerate}[label=(\alph*)]
+\item $m\ge1$ cards of one colour (length $1$, $S=m-1$), or
+\item a deck that begins with $acac\cdots ac$, where $i\ge1$ cards have colour $a$ and $i$ have another colour $c$; the cards below these, zero or more, have other colours and never move (length $2$, $S=2i-2$).
+\end{enumerate}
+Then weave in new colours one after the other, zero or more times and only as long as $S\ge1$: each time $j$ cards with $1\le j\le S$, where $S$ is the least place of the loop reached so far. Each time the length doubles, and $S$ becomes $2j-2$.
+\end{theorem}
+Here ``in one way only'' means that the starting loop, the order of the woven colours and the numbers of their cards are determined; in (b) the names $a$ and $c$ can be exchanged, which gives the other deck of the same loop.
+\begin{proof}
+In (b) the top card of $acac\cdots ac$ finds place $2i-2$ and lands at $2i-1$, which gives $caca\cdots ca$, and then the same happens again; so the starts are loops with the lengths and least places given. By Lemma~\ref{lem:weave} the weavings give loops as described.
+
+Conversely, take a loop. If it has one colour, it is (a). In the case of Lemma~\ref{lem:flat} it is (b). In the case of Lemma~\ref{lem:rest} the decks at even times are the rest with $j=S/2+1$ cards of colour $a$ woven in, by Lemma~\ref{lem:slide}(iii), and $j$ is at most the least place of the rest, by Lemma~\ref{lem:rest}(iii). So this weaving is allowed, and by Lemma~\ref{lem:weave}(i) the loop is the one obtained from the loop of the rest by weaving in $j$ cards of colour~$a$. The rest has fewer cards, and we go on with it.
+
+Uniqueness: in a loop whose last step was a weaving, the least place is found only when the woven colour is on top, by Lemma~\ref{lem:weave}(iii). In (b) it is found with both colours, and in (a) the length is $1$. So the loop itself shows which case is the last step, which colour was woven in last and how many cards it has. The loop before it is that of the rest. Repeat this.
+\end{proof}
+
+We now count loops up to the names of the colours: two loops are counted once if renaming the colours turns one into the other. Renaming the colours turns a description of a loop, in the sense of Theorem~\ref{thm:all}, into a description of the renamed loop. As the description is unique, the loops up to the names of the colours correspond to the following data: for start (a) the number $m$ and the numbers of cards woven in; for start (b) the number $i$, the deck below the first $2i$ cards up to the names of the colours, and the numbers of cards woven in. Let $\bell(z)$ be the number of ways to divide a set of $z$ elements into classes ($\bell(0)=1$, then $1,2,5,15,52,\dots$); this is also the number of decks of $z$ cards up to the names of the colours.
+
+\needspace{10\baselineskip}
+\begin{proposition}[\status{paper}]\label{prop:count}
+Up to the names of the colours there are, for decks of $n$ cards,
+\begin{enumerate}[label=(\roman*)]
+\item one loop of length $1$;
+\item for $n\ge2$ exactly $\displaystyle\fl{\frac{n-1}2}+\sum_{i=1}^{\lfloor n/2\rfloor}\bell(n-2i)$ loops of length $2$;
+\item exactly one loop of the greatest length if $n\ge5$ is odd, and exactly three if $n\ge6$ is even.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(i) Only start (a) without weaving has length $1$. (ii) Length $2$ comes from (a) with one weaving of $j$ cards into $n-j$ equal cards, where $1\le j\le n-j-1$, or from (b) without weaving, where the $n-2i$ cards below can be any deck in other colours.
+
+(iii) The greatest length is $2^k$ with $k=\lfloor(n-1)/2\rfloor\ge2$. All woven numbers but the last are at least $2$, since after weaving in one card $S=0$ and no further weaving is possible. From (a) there are $k$ weavings and $m\ge3$, so
+\[
+n\ge3+2(k-1)+1=2k+2.
+\]
+From (b), with $z$ cards below the pairs, there are $k-1\ge1$ weavings, so $i\ge2$ at the start and
+\[
+n\ge4+z+2(k-2)+1=2k+1+z.
+\]
+Let $n=2k+1$. Then only (b) is possible, with equality everywhere: $acac$, then $k-2$ weavings of two cards and one of one card. Let $n=2k+2$. From (a) equality is needed: three equal cards, $k-1$ weavings of two cards, one of one card. From (b) exactly one card more than the least number is used. It can be the one card below the pairs, or a second card in the last weaving. It cannot be used at the start, where $acacac$ needs two more cards, nor in an earlier weaving: up to there the least place is $2$, so at most two cards can be woven in. So there are three loops.
+\end{proof}
+
+For $n=3$ and $n=4$ the greatest length is $2$, and there are $2$ and $4$ such loops by (ii). Table~\ref{tab:count} gives the numbers for all lengths up to $n=11$.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{r*{11}{r}}
+\toprule
+length & $n=1$ & $2$ & $3$ & $4$ & $5$ & $6$ & $7$ & $8$ & $9$ & $10$ & $11$\\
+\midrule
+$1$ & 1 & 1 & 1 & 1 & 1 & 1 & 1 & 1 & 1 & 1 & 1\\
+$2$ & & 1 & 2 & 4 & 8 & 20 & 61 & 224 & 939 & 4365 & 22087\\
+$4$ & & & & & 1 & 3 & 6 & 12 & 29 & 84 & 291\\
+$8$ & & & & & & & 1 & 3 & 6 & 13 & 32\\
+$16$ & & & & & & & & & 1 & 3 & 6\\
+$32$ & & & & & & & & & & & 1\\
+\bottomrule
+\end{tabular}
+\caption{Number of loops with $n$ cards up to the names of the colours, by length \status{computed}. The program finds the same numbers by moving all decks and from Theorem~\ref{thm:all}.}\label{tab:count}
+\end{table}
+
+The first sentence of the next statement is \cite[Th\'eor\`eme~A]{SC} read backwards: on a loop of $2^k$ moves exactly $k+1$ colours come on top.
+\begin{proposition}[first sentence known; \status{paper}]\label{prop:colours}
+A loop of length $2^k$ has at least $k+1$ colours. For $n\ge3$ and $q\ge1$ the longest loop among all decks of $n$ cards with at most $q$ colours has
+\[
+2^{\min(q-1,\;\lfloor(n-1)/2\rfloor)}
+\]
+moves.
+\end{proposition}
+\begin{proof}
+In Theorem~\ref{thm:all} a loop of length $2^k$ comes from (a) by $k$ weavings, with $k+1$ colours, or from (b) by $k-1$ weavings, with at least $2+(k-1)$ colours. With Theorem~\ref{thm:longest} this gives the upper bound. (The bound $2^{q-1}$ is also immediate from the second sentence of Theorem~\ref{thm:power}.) Now let $k=\min(q-1,\lfloor(n-1)/2\rfloor)$. We need a deck with $k+1$ colours on a loop of length $2^k$. For $k=0$ take equal cards. If $k\ge1$ and $n\ge2k+2$, start with $n-2k+1\ge3$ equal cards; the least place is at least $2$. Weave in two cards $k-1$ times and then one card. These are $n$ cards. If $n=2k+1$ and $k\ge2$, the loop in Proposition~\ref{prop:count}(iii) has $2+(k-1)$ colours. If $n=3$ and $k=1$, weave one card into two equal cards.
+\end{proof}
+
+The next statement is the ruler pattern. For loops on which all cards move it is \cite[Th\'eor\`eme~C]{SC}; with \cite[Lemme~1]{SC} the same follows for every loop. The corollary only adds that the colours come in the order of the weaving.
+\begin{corollary}[known; \status{paper}]\label{cor:ruler}
+Let a loop be obtained from a start by weaving in the colours $a_1,\dots,a_h$ in this order, $h\ge0$. The times of the starting loop and of this loop can be numbered so that for every $t\ge1$ the top card of this loop at time $t$ is as follows. Let $2^v$ be the greatest power of two that divides $t$. If $v<h$, the top card has colour $a_{h-v}$. If $v\ge h$, it is the top card of the starting loop at time $t/2^h$.
+\end{corollary}
+\begin{proof}
+Induction on $h$; for $h=0$ there is nothing to show. Let $x$ be the deck at time $1$ of the loop before the last weaving, and let $w(x)$, with the colour $a_h$, be the deck at time $1$ of the new loop. By Lemma~\ref{lem:weave}(i) the colour $a_h$ is on top at the times $1,3,5,\dots$. At time $2t$ the top card is that of the old loop at time $t$, since the $2t$-th deck is $M^{2(t-1)+1}(w(x))$, from which $M^{t-1}(x)$ is left without colour~$a_h$. Now use the statement for the old loop.
+\end{proof}
+
+So the top cards follow the ruler sequence $1,2,1,3,1,2,1,4,\dots$ (A001511 in the OEIS \cite{A001511}), in which every term greater than $h+1$ is replaced by $h+1$: the term at time $t$ is $v+1$, and $h+1$ stands for the cards of the starting loop. In a binary counter $v+1$ is the number of digits that change in step~$t$. Here the time starts at $1$, so the colour woven in last is on top at the odd times; in Sections~\ref{sec:soonest} and~\ref{sec:out}, where the time starts at $0$, it is colour $a$ and on top at the even times. In \eqref{eq:ex}, with \dk{1020323} at time~$1$, the colours are $1,0,1,2,1,0,1,3$.
+
+\paragraph{Loops on which all cards move.} Follow the cards as objects, as if they were numbered on the back, while the deck goes round its loop again and again; when the deck returns, cards of the same colour may have changed places. A loop is \emph{full} if every card is on top at some time. These are the \emph{cycles pleins} of \cite{SC}, where the cards that never come on top are set aside first. For example, the loop of $m$ equal cards is full, although it has only one move.
+
+There is a simple test: \emph{for $n\ge2$ a loop is full exactly if in one of its moves the card lands at the bottom.} For let $l\ge1$ be the greatest place at which a card lands on the loop. The cards at places greater than $l$ never move and are never on top. A card at a place from $1$ to $l$ does not go down before it has been on top, and in every round it goes up at least once, in the move that ends at place~$l$; so it comes on top. Hence the loop is full exactly if $l=n-1$.
+
+For positive integers $m_1,\dots,m_k$ with $k\ge2$ let $D(m_1,\dots,m_k)$ be the following deck in $k$ colours. Start with $m_k$ cards of colour $k$; then, for $i=k-1,\dots,1$, put one card of colour $i$ in front of each of the first $m_i$ cards of the deck reached so far, which must have at least $m_i$ cards. This is the nested form of \cite[Remarque~1]{SC}. For example, $D(1,2,2,2)=\dk{1232434}$.
+
+\needspace{10\baselineskip}
+\begin{corollary}[\status{paper}]\label{cor:full}
+\begin{enumerate}[label=(\roman*)]
+\item A loop is full exactly if it comes in Theorem~\ref{thm:all} from start (a), or from start (b) with no cards below the first $2i$.
+\item Up to the names of the colours, the full loops with $k\ge2$ colours correspond exactly to the sequences $(m_1,\dots,m_k)$ of positive integers with
+\begin{equation}\label{eq:cond}
+m_{k-1}\le m_k\qquad\text{and}\qquad m_i\le 2m_{i+1}-2\quad\text{for }1\le i\le k-2 .
+\end{equation}
+The loop that belongs to such a sequence contains $D(m_1,\dots,m_k)$. It has $m_1+\dots+m_k$ cards and length $2^{k-1}$.
+\end{enumerate}
+\end{corollary}
+\begin{proof}
+(i) A deck of one card is start (a), and its loop is full. For $n\ge2$ we use the test. On the loop of start (a) every move ends at the bottom. On that of start (b) every move ends at place $2i-1$, which is the bottom exactly if no cards lie below the first $2i$. A weaving changes nothing in this respect. For let $j$ cards be woven into a loop of decks with $n$ cards. By the proof of Lemma~\ref{lem:weave} a woven card lands at place $2j-1$, and this is not the bottom place $n+j-1$, because $n\ge j+1$. An old card finds a place $j$ greater than in the old loop, and as the deck has $j$ cards more, it also lands $j$ places lower. So a card lands at the bottom in the new loop exactly if one does in the old loop.
+
+(ii) First let $k=2$. Weaving $j$ cards into $m$ equal cards is allowed for $1\le j\le m-1$; the loop contains $D(j,m)$, and its least place is $2j-2$. Start (b) with $i$ cards of each of the two colours and no cards below gives $D(i,i)$, with least place $2i-2$. So the full loops with two colours correspond to the pairs $m_1\le m_2$, and in both cases the least place is $2m_1-2$. By~(i), a full loop with more colours comes from one of these by further weavings. If the cards put in last are $m_{i+1}$ in number, the least place is $2m_{i+1}-2$, and this is the greatest number of cards that can be woven in next. This gives \eqref{eq:cond}. By Lemma~\ref{lem:weave}(i) the deck $D(m_1,\dots,m_k)$ is on the loop, by Theorem~\ref{thm:power} the length is $2^{k-1}$, and by the uniqueness in Theorem~\ref{thm:all} different sequences belong to different loops.
+\end{proof}
+
+For each $n$ there is one full loop with one colour. Together with the sequences \eqref{eq:cond} this gives the following numbers of full loops with $n$ cards, up to the names of the colours \status{computed}.
+\begin{center}\small
+\begin{tabular}{r*{17}{r}}
+\toprule
+$n$ & 1&2&3&4&5&6&7&8&9&10&11&12&13&14&15&16&17\\
+full loops & 1&2&2&3&4&6&8&11&15&21&28&38&52&71&96&131&178\\
+\bottomrule
+\end{tabular}
+\end{center}
+For $2$ to $11$ cards \cite{SC} gives the numbers $2,2,3,4,6,8,11,15,21,28$, found by computer. They agree with ours, which for these $n$ the program finds both from \eqref{eq:cond} and by moving all decks. For $3\le n\le13$ the number is also the term with index $n-1$ of the sequence A374760 of the OEIS \cite{A374760}, which counts certain compositions of a whole number. This ends at $n=14$, where that sequence has $70$ and not~$71$.
+
+\section{The way to the loop}\label{sec:runup}
+
+Let $R(n)$ be the greatest run-up of a deck with $n$ cards. This is the sequence A360361 of the OEIS \cite{A360361}, also by Pontus von Br\"omssen, where the values
+\begin{center}
+\begin{tabular}{r*{14}{r}}
+\toprule
+$n$ & 1&2&3&4&5&6&7&8&9&10&11&12&13&14\\
+$R(n)$ & 0&0&1&4&6&11&18&24&44&58&96&120&210&254\\
+\bottomrule
+\end{tabular}
+\end{center}
+are given, without a formula or a bound. By Lemma~\ref{lem:weave}(ii) weaving doubles run-ups as well, and this gives a lower bound.
+
+\begin{theorem}[\status{paper} for (i), \status{paper, computed} for (ii)]\label{thm:run}
+The greatest run-up satisfies the following bounds.
+\begin{enumerate}[label=(\roman*)]
+\item $R(n)\ge2^{(n-1)/2}$ for all $n\ge4$.
+\item $R(n)\ge210\cdot2^{(n-13)/2}$ for odd $n\ge13$, and $R(n)\ge254\cdot2^{(n-14)/2}$ for even $n\ge14$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+Suppose a deck of $m$ cards has run-up $r$, and all places found on its walk are at least~$2$. Weave in two cards of a new colour $u\ge0$ times, and then one card. By Lemma~\ref{lem:weave}(iii) the places found stay at least $2$ until the last weaving, so all this is allowed, and
+\begin{equation}\label{eq:run}
+R(m+2u+1)\ge2^{u+1}r .
+\end{equation}
+
+(i) The walk
+\[
+\dk{0112}\to\dk{1012}\to\dk{0121}\to\dk{1021}\to\dk{0211}\to\dk{2011}\to\dk{0211}
+\]
+shows $R(4)\ge4>2^{3/2}$, and the walk
+\[
+\dk{01112}\to\dk{10112}\to\dk{01121}\to\dk{10121}\to\dk{01211}\to\dk{10211}\to\dk{02111}\to\dk{20111}\to\dk{02111},
+\]
+which is also printed in \cite{A360361}, shows $R(5)\ge6>2^2$. The walk
+\[
+\dk{01001}\to\dk{10010}\to\dk{00101}\to\dk{01010}\to\dk{10100}\to\dk{01010}
+\]
+has run-up $3$, and the places found are $3,3,3,4,2$. With \eqref{eq:run} and $m=5$ we get $R(n)\ge3\cdot2^{(n-4)/2}>2^{(n-1)/2}$ for even $n\ge6$. The walk
+\[
+\dk{001001}\to\dk{010010}\to\dk{100100}\to\dk{001010}\to\dk{010100}\to\dk{101000}\to\dk{010100}
+\]
+has run-up $4$, and the places found are $4,5,3,5,5,2$. With $m=6$ we get $R(n)\ge4\cdot2^{(n-5)/2}=2^{(n-1)/2}$ for odd $n\ge7$.
+
+(ii) The deck \dk{011001234234} with $12$ cards has run-up $105$, and \dk{0001234215435} with $13$ cards has run-up $127$; in both walks all places found are at least $2$. This was computed. Now use \eqref{eq:run}.
+\end{proof}
+
+For $n=13$ and $n=14$ the bounds in (ii) are equal to the values in the table. The decks that A360361 lists for these values, \dk{0122112345345} and \dk{01112345326546}, are, up to the names of the colours, the two decks of the proof of (ii) with one card woven in. We know no upper bound of the same kind (Question~\ref{q:run}). The third sequence of the family, A360362 \cite{A360362}, is the greatest number of moves until a deck is seen for the second time, that is, run-up plus length of the loop; it is greater than $R(n)$, so the same lower bounds hold for it.
+
+\section{More than one card between}\label{sec:g}
+
+Now let $g\ge0$ be an integer, and let the top card land with $g$ cards between, or at the bottom if there are fewer: with $p(x)$ as before it lands at place
+\[
+\min(p(x)+g,\;n-1),
+\]
+the cards at the places $1$ up to this place go up by one place each, and the others stay. For $g=1$ this is the rule from before. For $g=0$ the top card lands directly below the bottom-most other card of its colour, and stays on top if there is no other. We write $M_g$ for the move; walks, loops, run-ups and the least place are defined in the same way.
+
+\begin{proposition}[\status{paper}]\label{prop:zero}
+For $g=0$ every loop has length $1$. Up to the names of the colours there are $\bell(0)+\bell(1)+\dots+\bell(n-1)$ loops with $n$ cards.
+\end{proposition}
+\begin{proof}
+For $g=0$ the top card lands at the place $p$ found, and the cards at the places $1,\dots,p$ go up. Let $s$ be the smallest place at which the bottom-most card of any colour ever lies on the loop, and let this be the case for the colour $b$ at time $t$. Suppose $b$ is not on top. Then $s\ge1$, and the place $p$ found is at least $s$ by the choice of $s$ and not equal to $s$, so $p>s$. Then the bottom-most card of colour $b$ goes up to $s-1$, a contradiction. So $b$ is on top, finds place $s$ and lands there. So at time $t+1$ the bottom-most card of colour $b$ is at place $s$ again. Hence $b$ is on top at all times from $t$ on. As every place found from then on is $s$, the card at place $i\le s$ at time $t$ is on top at time $t+i$. So all cards at the places $0,\dots,s$ have colour $b$, and the move changes nothing.
+
+So the decks on loops are those in which the $m\ge1$ cards with the colour of the top card are at the places $0,\dots,m-1$. The other $n-m$ cards are any deck in other colours, which gives $\bell(n-m)$ possibilities.
+\end{proof}
+
+For $g\ge1$ weaving works as before, with $g$ old cards after each new one.
+
+\begin{lemma}[\status{paper}]\label{lem:gweave}
+Let $g\ge1$ and $j\ge1$, let $x$ be on a loop of length $T$ for $M_g$, and let all places found on this loop be at least $gj$. Let $w(x)$ now be the deck obtained by putting one card of a new colour $a$ in front of each of the first $j$ blocks of $g$ cards of $x$, so that colour $a$ is at the places $0,g+1,2(g+1),\dots,(j-1)(g+1)$. Then
+\begin{enumerate}[label=(\roman*)]
+\item $M_g^{\,g+1}(w(x))=w(M_g^{\,g}(x))$;
+\item $w(x)$ is on a loop of length $(g+1)s$, where $s\ge1$ is the least number for which $gs$ is a multiple of $T$;
+\item the places found on this loop are $(j-1)(g+1)$ when $a$ is on top, and at least $j(g+1)$ otherwise.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+The deck $x$ has at least $gj+1$ cards. In $w(x)$ the bottom-most card of colour $a$ has at least $g$ cards below it. So the first move brings the top card to the place directly after the $j$-th block, and the cards of colour $a$ are now directly after the blocks: the $i$-th of them, $1\le i\le j$, has $gi$ old cards above it. In the following $g$ moves old cards are on top. We show by induction that after $h$ of these moves, $0\le h\le g$, the old cards form $M_g^{\,h}(x)$, and the $i$-th card of colour $a$ has $gi-h$ old cards above it. For $h=0$ this is so. Let it hold for some $h<g$. Then the top card is an old one, as $g-h\ge1$ old cards are above the first card of colour $a$. In $M_g^{\,h}(x)$ the place found is some $p\ge gj$, so the bottom-most card with the colour of the top card has $p\ge gj$ old cards above it and lies below all $j$ cards of colour $a$; the place found is $p+j\ge j(g+1)$. The cards below it are the same in the deck and in $M_g^{\,h}(x)$. So the top card lands among the old cards where the rule puts it in $M_g^{\,h}(x)$, below all cards of colour $a$, and each of these has one old card less above it. This is the statement for $h+1$. For $h=g$ it says that the deck is $w(M_g^{\,g}(x))$. This proves (i) and, by repetition, (iii).
+
+(ii) The number of old cards above the first card of colour $a$ is $0,g,g-1,\dots,1$ at the times $0,1,\dots,g$, and then it repeats with period $g+1$. So $w(x)$ can only return after a multiple $(g+1)s$ of $g+1$ moves. The deck is then $w(M_g^{\,gs}(x))$, and this is $w(x)$ exactly if $T$ divides $gs$.
+\end{proof}
+
+\begin{theorem}[\status{paper}]\label{thm:g}
+Let $g\ge1$, $k\ge0$ and $n\ge(g+1)k+g^2+g+1$. Then some deck of $n$ cards is on a loop of length $(g+1)^k$ for the rule with $g$ cards between.
+\end{theorem}
+\begin{proof}
+Start with $n-(g+1)k\ge g^2+g+1$ cards of one colour: a loop of length $1$, on which the place found is at least $g(g+1)$. Weave in $j=g+1$ cards of a new colour $k$ times. Each time the least place becomes $g(g+1)=gj$, by Lemma~\ref{lem:gweave}(iii), so the next weaving is allowed. If the length is $T=(g+1)^i$, then $gs$ is a multiple of $T$ only if $s$ is, because $g$ and $g+1$ have no common factor. So the length becomes $(g+1)T$.
+\end{proof}
+
+On such a loop, for $k\ge1$, the colour woven in last is on top at every $(g+1)$-th move. This is not a counter in base $g+1$ if $g\ge2$: there the last digit alone changes in $g$ of $g+1$ steps, while here the colour woven in last is on top in one of $g+1$ moves. For $g=1$ the theorem is weaker than Theorem~\ref{thm:longest}, as it needs $2k+3$ cards for the length $2^k$ instead of $2k+1$. For $g=2$ it gives loops of at least $3^{\lfloor(n-7)/3\rfloor}$ moves for $n\ge7$. For all $n\ge148$ this is more than $2^{\lfloor(n-1)/2\rfloor}$, the length of the longest loop with one card between: for $n=148,\dots,153$ one compares the numbers, and when $n$ grows by $6$, the first is multiplied by $9$ and the second by $8$. For $3\le n\le8$ the longest loop is also longer with two cards between than with one, by Observation~\ref{obs:g}.
+
+For $g\ge2$ the lengths are no longer powers of one number: $m\le g+1$ cards of different colours are on a loop of length $m$, because each top card goes to the bottom, and so the lengths $2$ and $3$ both occur. A computation shows more lengths.
+
+\begin{observation}[\status{computed}]\label{obs:g}
+The lengths of all loops with $n$ cards are, for $g=2$ and $g=3$:
+\begin{center}
+\begin{tabular}{rll}
+\toprule
+$n$ & $g=2$ & $g=3$\\
+\midrule
+$1$ & $1$ & $1$\\
+$2$ & $1,2$ & $1,2$\\
+$3$ & $1,3$ & $1,3$\\
+$4$ & $1,2,3,4$ & $1,2,4$\\
+$5$ & $1,3,5,6$ & $1,4,5,8,16$\\
+$6$ & $1,2,3,6,12,15$ & $1,2,3,4,6,8,20$\\
+$7$ & $1,3,7,9,15,18$ & $1,4,7,8,16,20$\\
+$8$ & $1,2,3,4,6,8,9,18,21$ & $1,2,4,8,12,20,28$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{observation}
+For example, with $g=2$ the deck \dk{0011} is on the loop $\dk{0011}\to\dk{0110}\to\dk{1100}\to\dk{1001}\to\dk{0011}$ of length $4$, and \dk{00101} on a loop of length~$5$.
+
+\section{What was computed, and how}\label{sec:computed}
+
+The program in Appendix~\ref{app:program} needs only Python~3 without additional packages and ran in about ten seconds. It uses no floating-point numbers. ``All decks'' means one from each class of decks that differ only in the names of the colours. The program checks
+\begin{itemize}
+\item the example \eqref{eq:ex}, and the run-up of the deck \dk{01112} of Section~\ref{sec:runup};
+\item Lemma~\ref{lem:loose} for all decks with $n\le9$ cards;
+\item Theorem~\ref{thm:all} for $n\le11$: it finds all loops by moving all decks, builds all loops of the list, and compares the two sets, with the lengths and the least places; also that no loop is listed twice up to the names of the colours, Table~\ref{tab:count}, and Corollary~\ref{cor:ruler} for each of these loops;
+\item for the same loops the second sentence of Theorem~\ref{thm:power}, and Corollary~\ref{cor:full}: it recognises the full loops by the test before that corollary (for $n\ge2$, in some move the card lands at the bottom) and compares them with those that \eqref{eq:cond} gives, with the lengths, for $n\le11$; for $n\ge12$ the numbers of full loops come from \eqref{eq:cond} alone;
+\item Theorems~\ref{thm:power} and~\ref{thm:longest} and Propositions~\ref{prop:count} and~\ref{prop:colours} for $n\le11$ and all $q\le n$;
+\item for $20\,000$ random decks with $3$ to $40$ cards and at most nine colours, that the loop has a power of two as its length, not greater than Proposition~\ref{prop:colours} allows;
+\item the length of the loop of the decks in the proof of Theorem~\ref{thm:longest} for $5\le n\le30$;
+\item the values $R(n)$ in the table for $n\le10$; Lemma~\ref{lem:weave}(ii) and the least place in~(iii) for all decks with $n\le7$ cards and all allowed~$j$; the four decks in the proof of Theorem~\ref{thm:run} for which places at least $2$ are needed, also after up to three weavings of two cards and one of one card;
+\item Proposition~\ref{prop:zero}, Observation~\ref{obs:g}, and Lemma~\ref{lem:gweave}(ii) and the least place in (iii) for $g=2,3$ and all loops with $n\le8$ cards; the decks of Theorem~\ref{thm:g} with exactly $(g+1)k+g^2+g+1$ cards for $1\le g\le4$, $k\le5$.
+\end{itemize}
+No difference was found. The values $R(n)$ for $n\ge11$ in Section~\ref{sec:runup} are taken from the OEIS and are not computed by this program. A separate program in C, which is not printed here, follows the walks of all decks with $n$ cards; it gives the values of the table for $5\le n\le14$, and $R(15)=432$ from $1\,382\,958\,545$ decks. Two programs that share no code agree on this value. (For the lengths of the loops \cite{SC} reports a run through all decks with $n\le15$ cards as well.) The lemmas of Sections~\ref{sec:soonest} and~\ref{sec:out} are tested only through the theorems that rest on them, and of Lemmas~\ref{lem:weave} and~\ref{lem:gweave} part (i) and the bounds at the other times in (iii) are not tested on their own.
+
+\section{Related work}\label{sec:related}
+
+We searched the OEIS, the web and arXiv in December 2026: with the rule in words; with the name \emph{punched card shuffle} (see below); with \emph{loops} or \emph{periods} that are powers of two; with the terms \emph{move-to-front}, \emph{self-organising list}, \emph{Bulgarian solitaire}, \emph{Topswops}, \emph{homing shuffle}, \emph{round-robin scheduling}, \emph{binary counter}, \emph{ruler sequence} and \emph{Gray code}; and in the OEIS with the numbers of loops in Table~\ref{tab:count} and of full loops. For the rule and the numbers of the sequences we also searched the web in French. We also searched \emph{Left to Solve} \cite{LTS}, a public catalogue of open problems, among them conjectures recorded in the OEIS, with machine-checked proofs of those that have been solved, for the three sequences. We did not search textbooks, collections of contest problems or mailing lists. We read \cite{SC} in full; of the other papers named below we read at most the abstracts.
+
+\paragraph{The source.} The rule is from the entries A360360, A360361 and A360362 of the OEIS \cite{A360360,A360361,A360362}, all by Pontus von Br\"omssen, dated 4~February 2023. On the user page in the OEIS wiki von Br\"omssen lists the three sequences under the name \emph{Punched card shuffle}. A360360 gives the length of the longest loop for $n\le14$ and says: ``Apparently the lengths of all cycles (not just the longest) are powers of~2'' and ``It appears that a(n) = 2\^{}floor((n-1)/2) for n != 2.'' The cycles there are our loops, and these are Theorems~\ref{thm:power} (first sentence) and~\ref{thm:longest}. On 23~December 2026 the entries named no proof. Outside the OEIS we found the rule only in \cite{SC}.
+
+\paragraph{The first proof.} The document \cite{SC} is dated 17~November 2026. It is marked as written, proved and checked by Claude, an AI model of the company Anthropic, and says that no mathematician has read it. It proves both conjectures, the first in the sharper form $2^{k-1}$ (Th\'eor\`eme~A), the second as Th\'eor\`eme~B, and the ruler pattern as Th\'eor\`eme~C. It gives the nested form of the full loops and their numbers for $n\le11$, and says that it does not count them in general (Remarque~1). About the way to the loop it proves nothing (Remarque~2), and other numbers of cards between do not occur in it. We found it only after this text had been written, and have changed the text accordingly. This text, too, was written by AI agents, and they are models of the same family, Claude. So the agreement of the two proofs is neither that of two human authors nor that of two unrelated systems.
+
+Both proofs take out one colour and show that the rest follows the rule at half the speed (Lemme~7 there, Lemma~\ref{lem:rest} here). They differ in what comes before this step.
+\begin{itemize}
+\item \emph{No colour twice in a row.} In \cite[Lemme~3]{SC} two cards $A$ and $B$ of one colour that come on top one after the other are followed back to the move in which $B$ landed directly below $A$ at the bottom of the deck. As nothing comes between them, the two act as a barrier: all cards of other colours stay above~$A$. When $A$ is on top, there are none. Here we count loose pairs (Lemma~\ref{lem:loose}). Their number never increases on any walk, on a loop or not.
+\item \emph{The colour that is taken out.} In \cite[Lemme~5]{SC} it is the one whose bottom-most card is highest; that it stays the same follows by comparing how often the place of this card goes up and down on the loop. Here we take the smallest place found on the whole loop and see that its colour must come back after two moves (Lemmas~\ref{lem:climb} and~\ref{lem:two}).
+\item \emph{Cards that never move.} In \cite[Lemme~1]{SC} they are set aside first, and the induction is on the number of colours. Here the induction is on the number of cards, and they appear only in Lemma~\ref{lem:flat}.
+\end{itemize}
+
+\paragraph{Other rules for decks and lists.} In a self-organising list \cite{HH} an item that is asked for moves to the front or some places forward; here the item in front moves back, to a place that depends on the others of its kind, and nothing is asked for from outside. In Topswops and the homing shuffles that generalise it \cite{P} the top card says how the deck is rearranged, but every walk ends in a deck that no longer changes. Lewis and Rai \cite{LR} study a rule for coloured cards in which the top card goes to the bottom if the top and bottom cards have different colours, and to a random place otherwise. In Bulgarian solitaire and its variants one asks, as here, for the periods of a deterministic rule on finitely many cards; a recent variant of this kind is in \cite{BP}. In the variant of \cite{M} the player has choices, and the question is for which numbers of cards there are cycles. We did not see powers of two as the only periods, nor the step of taking out one colour, in what we read of these.
+
+\section{Open questions}\label{sec:questions}
+
+\begin{question}\label{q:run}
+Is there a constant $C$ with $R(n)\le C\cdot2^{n/2}$ for all $n$? By Theorem~\ref{thm:run}(ii) the quotient $R(n)/2^{n/2}$ is at least $2.32$ for all odd $n\ge13$ and at least $1.98$ for all even $n\ge14$. The table ends at $n=14$. For $n=15$ a computation gives $R(15)=432$ (Section~\ref{sec:computed}); only one deck reaches this value, up to the names of the colours, namely \dk{012233213456456}. Among the values for $n\le15$ the quotient is largest there, about $2.39$, so $C$ cannot be smaller than $2.38$. The values are too few to show whether the quotient stays bounded. The number of loose pairs never increases, but we do not see how to bound the number of moves between two decreases.
+\end{question}
+\begin{question}
+Which lengths occur for $g\ge2$, and which is the greatest for given $n$? What fails for every $g\ge2$ is Lemma~\ref{lem:nopair}: the loop $\dk{0011}\to\dk{0110}\to\dk{1100}\to\dk{1001}\to\dk{0011}$ contains the deck \dk{1100}, with two equal cards on top although not all cards are equal. So a colour can be on top several times in a row, and we do not know how to choose, in each loop, a colour that can be taken out.
+\end{question}
+\begin{question}
+Can one tell from a deck, faster than by moving it, on which loop its walk ends, or at least how long the loop is?
+\end{question}
+\begin{question}
+How does the number of loops of length $2^k$ with $n$ cards, up to the names of the colours, behave for fixed $k\ge2$ and large $n$? Theorem~\ref{thm:all} gives it as a finite sum. And how fast does the number of full loops grow?
+\end{question}
+
+\begin{thebibliography}{99}\small
+\bibitem{A001511} OEIS Foundation, \emph{The On-Line Encyclopedia of Integer Sequences}, A001511, \url{https://oeis.org/A001511}, read December 2026.
+\bibitem{A360360} P.~von Br\"omssen, sequence A360360 in \emph{The On-Line Encyclopedia of Integer Sequences}, 2023, \url{https://oeis.org/A360360}, read December 2026.
+\bibitem{A360361} P.~von Br\"omssen, sequence A360361 in \emph{The On-Line Encyclopedia of Integer Sequences}, 2023, \url{https://oeis.org/A360361}, read December 2026.
+\bibitem{A360362} P.~von Br\"omssen, sequence A360362 in \emph{The On-Line Encyclopedia of Integer Sequences}, 2023, \url{https://oeis.org/A360362}, read December 2026.
+\bibitem{A374760} OEIS Foundation, \emph{The On-Line Encyclopedia of Integer Sequences}, A374760, \url{https://oeis.org/A374760}, read December 2026.
+\bibitem{BP} V.~Bandara, S.~Poznanovi\'c, Bulgarian solitaire with distinguishable cells, arXiv:2611.10437.
+\bibitem{HH} J.~H.~Hester, D.~S.~Hirschberg, Self-organizing linear search, \emph{ACM Computing Surveys} 17 (1985), 295--311.
+\bibitem{LR} J.~B.~Lewis, M.~Rai, A random card shuffling process, \emph{Involve} 17 (2024), 603--632, doi:10.2140/involve.2024.17.603; arXiv:2206.04614.
+\bibitem{LTS} \emph{Left to Solve}, \url{https://github.com/lefttosolve2/open-math-agents}, searched December 2026.
+\bibitem{M} A.~Meyerowitz, S.~J.~Curran, S.~C.~Locke, R.~M.~Low, Floridian solitaire: a new variant of Bulgarian solitaire, arXiv:2608.08313.
+\bibitem{P} J.~Parlett, Fixed point homing shuffles, \emph{Discrete Math. Theor. Comput. Sci.} 27:1 (2025), special issue Permutation Patterns 2024, doi:10.46298/dmtcs.14653; arXiv:2410.22548.
+\bibitem{SC} Savoir Connaissance (YouTube channel), \emph{Le paquet de cartes color\'ees et le compteur binaire cach\'e. D\'emonstration de deux conjectures de l'OEIS (suite A360360)}, 17~November 2026, 10 pages, in French, marked as written by Claude (Anthropic), not refereed, \url{https://drive.google.com/file/d/1LFG5933LxnnnXpzHq3EBgr5F_JATdWoW/view}; it accompanies the video \url{https://www.youtube.com/watch?v=YqvCGWF7lcU}.
+\end{thebibliography}
+
+\appendix
+\section{The program}\label{app:program}
+The function \texttt{listed} builds the list of Theorem~\ref{thm:all}, \texttt{weave} is the weaving of Section~\ref{sec:weave} and Lemma~\ref{lem:gweave}, and \texttt{nested} lists the sequences \eqref{eq:cond}. A failed check stops the program with an error; at the end it prints \texttt{all checks passed}. (Python's option \texttt{-O} would skip the checks.)
+\begin{progcode}
+"""Checks for the text. Python 3, no packages. A deck is a tuple of colours, top card first."""
+import random
+from collections import Counter
+from math import gcd
+
+
+def place(deck):
+    """The place of the bottom-most card with the colour of the top card."""
+    return max(i for i, colour in enumerate(deck) if colour == deck[0])
+
+
+def move(deck, g=1):
+    """Take the top card off. Put it below the bottom-most card of its colour, g other cards
+    between them, or at the bottom if there are fewer than g. The top card counts itself."""
+    rest = deck[1:]
+    below = rest[place(deck):]                      # what lay below that bottom-most card
+    above = rest[:place(deck)]
+    return above + below[:g] + deck[:1] + below[g:]
+
+
+def walk(deck, g=1):
+    """(run-up, length of the loop, least place on the whole walk, decks of the loop)"""
+    seen, path = {}, []
+    while deck not in seen:
+        seen[deck] = len(path)
+        path.append(deck)
+        deck = move(deck, g)
+    start = seen[deck]
+    return start, len(path) - start, min(map(place, path)), path[start:]
+
+
+def rename(deck):
+    """The first colour becomes 0, the next other colour 1, and so on."""
+    names = {}
+    return tuple(names.setdefault(colour, len(names)) for colour in deck)
+
+
+def patterns(n, start=(), used=0):
+    """Decks of n cards, one from each class that differs only in the names of the colours."""
+    if len(start) == n:
+        yield start
+    else:
+        for colour in range(used + 1):
+            yield from patterns(n, start + (colour,), max(used, colour + 1))
+
+
+def loops(n, g=1):
+    """{name of the loop: (length, least place, number of colours)} for all loops of n cards"""
+    found, done = {}, set()
+    for deck in patterns(n):
+        path = []
+        while deck not in done:
+            done.add(deck)
+            path.append(deck)
+            deck = rename(move(deck, g))
+        if deck in path:
+            ring = walk(deck, g)[3]
+            found[min(map(rename, ring))] = (len(ring), min(map(place, ring)), len(set(deck)))
+    return found
+
+
+def weave(deck, j, colour, g=1):
+    """Weave in j cards of the colour, g old cards after each of them."""
+    out = ()
+    for i in range(j):
+        out += (colour,) + deck[g * i:g * i + g]
+    return out + deck[g * j:]
+
+
+def listed(n):
+    """(start, woven numbers) for all loops of n cards according to the theorem"""
+    def chains(left, S):
+        if left == 0:
+            yield ()
+        for j in range(1, min(left, S) + 1):
+            for more in chains(left - j, 2 * j - 2):
+                yield (j,) + more
+    for m in range(1, n + 1):
+        for js in chains(n - m, m - 1):
+            yield (0,) * m, js
+    for j in range(1, n // 2 + 1):
+        for z in range(n - 2 * j + 1):
+            for tail in patterns(z):
+                for js in chains(n - 2 * j - z, 2 * j - 2):
+                    yield (0, 1) * j + tuple(c + 2 for c in tail), js
+
+
+def build(start, js):
+    for i, j in enumerate(js):
+        start = weave(start, j, 100 + i)
+    return start
+
+
+def nested(n):
+    """(numbers of cards m_1, ..., m_k) of n cards with the conditions for k >= 2 colours"""
+    def outside(ms, left):
+        if left == 0:
+            yield ms
+        for m in range(1, min(left, 2 * ms[0] - 2) + 1):
+            yield from outside((m,) + ms, left - m)
+    for last in range(1, n):
+        for m in range(1, min(last, n - last) + 1):
+            yield from outside((m, last), n - last - m)
+
+
+def loose(deck):
+    """The upper places of all loose pairs."""
+    return [i for i in range(len(deck) - 1)
+            if deck[i] == deck[i + 1] and any(c != deck[i] for c in deck[i + 2:])]
+
+
+def bell(n):
+    row = [1]
+    for _ in range(n):
+        new = [row[-1]]
+        for x in row:
+            new.append(new[-1] + x)
+        row = new
+    return row[0]
+
+
+# The two tables of the text: loops by length 1, 2, 4, ... for n = 1, 2, ...; and all lengths
+# for g cards between, g = 2 and g = 3, for n = 1, 2, ...
+BY_LENGTH = [(1,), (1, 1), (1, 2), (1, 4), (1, 8, 1), (1, 20, 3), (1, 61, 6, 1),
+             (1, 224, 12, 3), (1, 939, 29, 6, 1), (1, 4365, 84, 13, 3),
+             (1, 22087, 291, 32, 6, 1)]
+# Loops on which every card comes on top, n = 1, 2, ...; for n = 2 to 11 also counted in the
+# French text that is cited.
+FULL = [1, 2, 2, 3, 4, 6, 8, 11, 15, 21, 28, 38, 52, 71, 96, 131, 178, 242, 329, 448]
+LENGTHS = {2: ["1", "1 2", "1 3", "1 2 3 4", "1 3 5 6", "1 2 3 6 12 15", "1 3 7 9 15 18",
+               "1 2 3 4 6 8 9 18 21"],
+           3: ["1", "1 2", "1 3", "1 2 4", "1 4 5 8 16", "1 2 3 4 6 8 20", "1 4 7 8 16 20",
+               "1 2 4 8 12 20 28"]}
+
+
+def longest(n):
+    return 2 if n == 2 else 2 ** ((n - 1) // 2)
+
+
+# The examples of the source.
+line = "0120323 1203023 2103023 1030232 0130232 1302032 3102032 1020323 0120323".split()
+assert all(move(tuple(a)) == tuple(b) for a, b in zip(line, line[1:]))
+assert walk((0, 1, 1, 1, 2))[:2] == (6, 2)
+
+# Loose pairs.
+for n in range(1, 10):
+    for deck in patterns(n):
+        a, b = loose(deck), loose(move(deck))
+        assert len(b) <= len(a) - (0 in a)
+
+# All loops of up to 11 cards, found by moving all decks, against the list.
+for n in range(1, 12):
+    found, names = loops(n), []
+    for start, js in listed(n):
+        deck, k = build(start, js), len(js) + (len(set(start)) > 1)
+        run_up, length, S, ring = walk(deck)
+        assert run_up == 0 and length == 2 ** k and len(set(deck)) >= k + 1
+        assert S == (2 * js[-1] - 2 if js else place(start))
+        names.append(min(map(rename, ring)))
+        assert found[names[-1]][:2] == (length, S)
+        # The ruler: this deck stands at time 1.
+        small = walk(start)[3]
+        for t in range(1, 2 * length + 1):
+            v = (t & -t).bit_length() - 1
+            top = 100 + len(js) - 1 - v if v < len(js) else small[(t // 2 ** len(js) - 1) % len(small)][0]
+            assert deck[0] == top
+            deck = move(deck)
+    assert len(names) == len(set(names)) == len(found)
+    count = Counter(length for length, _, _ in found.values())
+    assert count == {2 ** k: many for k, many in enumerate(BY_LENGTH[n - 1])}
+    assert max(count) == longest(n) and count[1] == 1
+    assert n < 2 or count[2] == (n - 1) // 2 + sum(bell(n - 2 * j) for j in range(1, n // 2 + 1))
+    assert n < 5 or count[max(count)] == (1 if n % 2 else 3)
+    for q in range(1, n + 1):
+        assert n < 3 or max(length for length, _, colours in found.values() if colours <= q) \
+            == 2 ** min(q - 1, (n - 1) // 2)
+    # The length and the number k of colours that come on top; the loops on which all cards do.
+    full = {}
+    for name, (length, _, _) in found.items():
+        ring = walk(name)[3]
+        k = len({deck[0] for deck in ring})
+        assert length == 2 ** (k - 1)
+        if n == 1 or any(place(deck) >= n - 2 for deck in ring):    # a card lands at the bottom
+            full[name] = k
+    assert len(full) == FULL[n - 1]
+    by_numbers = {(0,) * n: 1}
+    for ms in nested(n):
+        deck = (len(ms),) * ms[-1]
+        for i in range(len(ms) - 1, 0, -1):
+            deck = weave(deck, ms[i - 1], i)
+        name = min(map(rename, walk(deck)[3]))
+        assert name not in by_numbers
+        by_numbers[name] = len(ms)
+    assert by_numbers == full
+    print(n, "cards, loops by length:", dict(sorted(count.items())), "all cards move:", len(full))
+assert [1 + sum(1 for _ in nested(n)) for n in range(1, 21)] == FULL
+
+# Larger decks.
+random.seed(1)
+for _ in range(20000):
+    n, q = random.randint(3, 40), random.randint(1, 9)
+    slow = fast = tuple(random.randrange(q) for _ in range(n))
+    length = power = 1                              # Brent's method
+    fast = move(fast)
+    while slow != fast:
+        if power == length:
+            slow, power, length = fast, 2 * power, 0
+        fast, length = move(fast), length + 1
+    assert length & (length - 1) == 0 and length <= min(longest(n), 2 ** (len(set(slow)) - 1))
+for n in range(5, 31):
+    w = (n - 5) // 2
+    deck = build((0, 1, 0, 1) + (2,) * (1 - n % 2), (2,) * w + (1,))
+    assert len(deck) == n and walk(deck)[:2] == (0, longest(n))
+
+# Run-ups.
+known = [0, 0, 1, 4, 6, 11, 18, 24, 44, 58]         # A360361
+for n in range(1, 11):
+    best = 0
+    for deck in patterns(n):
+        run_up, length, least, _ = walk(deck)
+        best = max(best, run_up)
+        if n < 8:
+            for j in range(1, least + 1):
+                assert walk(weave(deck, j, 100))[:3] == (2 * run_up, 2 * length, 2 * j - 2)
+    assert best == known[n - 1]
+for text, run_up in ("01001", 3), ("001001", 4), ("011001234234", 105), ("0001234215435", 127):
+    assert walk(tuple(text))[0] == run_up and walk(tuple(text))[2] >= 2
+    for w in range(4):
+        deck = build(tuple(text), (2,) * w + (1,))
+        assert walk(deck)[0] == run_up * 2 ** (w + 1)
+
+# g cards between.
+for g in range(4):
+    for n in range(1, 9):
+        found = loops(n, g)
+        if g == 0:
+            assert {length for length, _, _ in found.values()} == {1}
+            assert len(found) == sum(bell(i) for i in range(n))
+        elif g == 1:
+            continue
+        else:
+            assert " ".join(map(str, sorted({v[0] for v in found.values()}))) == LENGTHS[g][n - 1]
+            print(g, "between,", n, "cards, loops by length:",
+                  dict(sorted(Counter(length for length, _, _ in found.values()).items())))
+        if g:
+            for deck, (length, S, _) in found.items():
+                for j in range(1, S // g + 1):
+                    assert walk(weave(deck, j, 100, g), g)[:3] \
+                        == (0, (g + 1) * length // gcd(length, g), (j - 1) * (g + 1))
+assert walk(tuple("0011"), 2)[1] == 4 and walk(tuple("00101"), 2)[1] == 5
+for g in range(1, 5):
+    deck = (0,) * (g * g + g + 1)
+    for k in range(6):
+        assert len(deck) == (g + 1) * k + g * g + g + 1 and walk(deck, g)[:2] == (0, (g + 1) ** k)
+        deck = weave(deck, g + 1, 100 + k, g)
+print("all checks passed")
+\end{progcode}
+
+\section{The Lean statements}\label{app:lean}
+
+The following is Lean~4 (version 4.37.1, core library only). The table says which formal statement belongs to which statement of the text.
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+Text & Lean\\
+\midrule
+Proposition~\ref{prop:ends} & \texttt{every\_deck\_ends\_in\_a\_loop}\\
+Theorem~\ref{thm:power}, first sentence & \texttt{loop\_is\_power\_of\_two}\\
+Theorem~\ref{thm:longest} & \texttt{longest\_loop} for $n\ne2$, \texttt{longest\_loop\_two} for $n=2$\\
+All others & not formalised as stated here\\
+\bottomrule
+\end{tabular}
+\end{center}
+The proofs use no axioms other than Lean's standard ones \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}. A deck is a list of natural numbers, the colours, with the top card first; as a deck is finite, numbers are enough as names of colours. The empty list is allowed; it is on a loop of length~$1$. The function \texttt{below c} puts a further card of colour \texttt{c} below the bottom-most card of this colour, with one card between them if there is one; it is used only if \texttt{c} occurs in the deck. \texttt{move} does this with the colour of the top card and then takes the top card away, which is the same as moving it. \texttt{LoopLength d T} says that \texttt{d} is on a loop of length~\texttt{T}. In Lean \texttt{/} is division rounded down, and $u-v$ means $0$ if $u<v$.
+
+\subsection{Definitions}
+\begin{leancode}
+/-- Put a card of colour c under the first card of this pile, or on the empty pile. -/
+def tuck (c : Nat) : List Nat → List Nat
+  | [] => [c]
+  | y :: r => y :: c :: r
+
+/-- Put a further card of colour c into the deck: below the bottom-most card of colour c,
+with one other card between them if there is one. -/
+def below (c : Nat) : List Nat → List Nat
+  | [] => []
+  | x :: r => if c ∈ r then x :: below c r else x :: tuck c r
+
+/-- One move: a card with the colour of the top card goes in below the bottom-most card of
+that colour, one other card between them, and the top card is taken away. -/
+def move : List Nat → List Nat
+  | [] => []
+  | c :: r => (below c (c :: r)).tail
+
+/-- The deck after t moves. -/
+def run : Nat → List Nat → List Nat
+  | 0, d => d
+  | t + 1, d => move (run t d)
+
+/-- The deck d lies on a loop of exactly T moves: it is back after T moves, and not before. -/
+def LoopLength (d : List Nat) (T : Nat) : Prop :=
+  0 < T ∧ run T d = d ∧ ∀ s, 0 < s → s < T → run s d ≠ d
+\end{leancode}
+
+\subsection{Statements}
+\begin{leancode}
+/-- Whatever deck you start with, after some moves it is on a loop. -/
+theorem every_deck_ends_in_a_loop (d : List Nat) : ∃ s T, LoopLength (run s d) T
+
+/-- The first conjecture: every loop has a power of two as its length. -/
+theorem loop_is_power_of_two (d : List Nat) (T : Nat) (h : LoopLength d T) : ∃ k, T = 2 ^ k
+
+/-- L is the length of the longest loop among all decks of n cards. -/
+def LongestLoop (n L : Nat) : Prop :=
+  (∃ d, d.length = n ∧ LoopLength d L) ∧ ∀ d T, d.length = n → LoopLength d T → T ≤ L
+
+/-- The second conjecture: with n cards, n not 2, the longest loop has 2^⌊(n-1)/2⌋ moves.
+(Division of whole numbers rounds down.) -/
+theorem longest_loop (n : Nat) (h1 : 1 ≤ n) (h2 : n ≠ 2) : LongestLoop n (2 ^ ((n - 1) / 2))
+
+/-- The exception: with two cards the longest loop has 2 moves. -/
+theorem longest_loop_two : LongestLoop 2 2
+\end{leancode}
+\end{document}

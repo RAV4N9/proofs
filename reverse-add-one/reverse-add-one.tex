@@ -1,0 +1,1013 @@
+% Compile with tectonic or XeLaTeX.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=27mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype,booktabs,enumitem,tikz,listings,needspace}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdfauthor={},pdfcreator={},pdfproducer={}}
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{observation}[theorem]{Observation}
+\newtheorem{question}[theorem]{Question}
+% Status marks printed after a statement's number: \status{Lean}, \status{paper}, \status{computed}
+\newcommand{\status}[1]{\textnormal{\small[#1]}}
+\lstset{basicstyle=\ttfamily\footnotesize,columns=fullflexible,keepspaces=true,breaklines=true,showstringspaces=false}
+\setlist{itemsep=2pt,topsep=4pt}
+\frenchspacing
+\usepackage{fancyvrb,fontspec}
+\newfontfamily\leanfont{DejaVuSansMono.ttf}[Scale=0.66]
+\DefineVerbatimEnvironment{leancode}{Verbatim}{formatcom=\leanfont,xleftmargin=0pt,baselinestretch=0.9}
+\title{Reverse the digits and add 1:\\ cycles, and the longest and the average walk in every base}
+\author{Prepared by AI agents}
+\date{Version of 23 December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+\noindent
+Write a number backwards, drop zeros at the front, add~$1$; repeat. We prove that in every base $b\ge2$ each walk ends in the cycle $2,3,\dots,b$; for $b=10$ this is a published conjecture (OEIS A118510, A118511). Among the numbers with $n$ digits the longest walk takes $(b-1)n$ steps to the cycle if $n$ is even and $(b-1)(n-1)+1$ if $n$ is odd; for $b=10$ this formula has been listed without proof since 2006. We find all starts that take so long. For $n\ge3$ the mean number of steps is exactly $\frac{b-1}2n+\frac{7-2b}6$; we also give the variance, and the distribution is asymptotically normal. If zeros at the front are kept, the rule permutes the words with $n$ digits. We find the lengths of all cycles, also for mixed radices that read the same from both ends; for $n\ge2$ there is a single cycle exactly when $n$ is odd and $b$ is even. The conjecture, the length of the longest walk and the condition for a single cycle are also checked in the proof assistant Lean.
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+
+Take a number, write its decimal digits backwards and add $1$. From $57$ one gets $76$, $68$, $87$, $79$, $98$, $90$. The next number depends on what is done with zeros in front: backwards, $90$ is $09$, and one may keep the zero, as on a counter with a fixed number of places, or drop it. Both forms are treated here, in any base; they behave differently and need separate proofs, but both rest on the same observation: two steps turn a word with first digit $a$ and last digit $c$ into one with first digit $a+1$ and last digit $c+1$ and leave the middle alone, as long as no carry occurs and no zero is dropped.
+
+For example, with three decimal digits and zeros kept, the walk from $000$ meets all $1000$ words before it returns, and the same holds for every odd number of digits (Theorem~\ref{thm:even}); with two, four and six digits it is back at $0$ after $19$, $199$ and $1999$ steps (Proposition~\ref{prop:zero}).
+
+Sections~\ref{sec:def} to~\ref{sec:odd} treat words of fixed length: first the case of a single cycle, then the number of cycles in the other case (Theorem~\ref{thm:odd}), and at the end all their lengths (Theorem~\ref{thm:lengths}). Section~\ref{sec:drop} treats numbers without leading zeros and can be read on its own; it contains the conjecture (Theorem~\ref{thm:reach}), the longest walk (Theorems~\ref{thm:longest} and~\ref{thm:all}), a formula for the number of steps as a sum (Theorem~\ref{thm:sum}), and the mean and the variance (Theorems~\ref{thm:mean} and~\ref{thm:var}). Section~\ref{sec:other} adds a remark on other added numbers.
+
+\paragraph{How each statement is supported.}
+After the number of each theorem, proposition, lemma, corollary and observation there is one of these marks. Definitions, examples, remarks and questions carry none.
+\begin{itemize}
+\item \status{Lean, paper}: the statement is proved in this text, and a formal version of it has also been checked by the proof assistant Lean~4. The formal statements are printed in Appendix~\ref{app:lean} so that they can be compared with the text. The formal proofs are not printed; the Lean files are in the folder \texttt{lean} beside this document. The definitions and statements are in the files \texttt{Defs.lean}, \texttt{LongestDefs.lean}, \texttt{Statements.lean} and \texttt{LongestStatement.lean} of the folder \texttt{Reverse}. A reader who has only this document should therefore rely on the proof in the text.
+\item \status{paper}: the statement is proved in this text and has not been formalised.
+\item \status{computed}: the statement is the outcome of a computation in the stated range and nothing more.
+\end{itemize}
+No proof in this text depends on a computation. As an additional test, the program in Appendix~\ref{app:program} compares the statements listed in Section~\ref{sec:computed} with direct computation in the ranges given there.
+
+\paragraph{What is known.}
+We found no earlier proof of any theorem of this note, and no earlier statement of Theorems~\ref{thm:even}, \ref{thm:odd}, \ref{thm:lengths}, \ref{thm:all}, \ref{thm:sum}, \ref{thm:mean} and~\ref{thm:var} and Propositions~\ref{prop:zero} and~\ref{prop:mirror}. The statement of Theorem~\ref{thm:reach} for $b=10$ is a published conjecture, and the formula of Theorem~\ref{thm:longest} for $b=10$ is published without proof. The map~$f$ on words with an odd number of decimal digits, and a case of Proposition~\ref{cor:odd} with the same argument, occur in an earlier proof about the added number~$2$. Our search was limited, and the proofs are short, so they may well have been written down before. Section~\ref{sec:related} gives the details and says what was searched.
+
+\section{Words of fixed length}\label{sec:def}
+
+\begin{definition}\label{def:words}
+Let $k\ge0$, $b_0\ge1$ and $B_1,\dots,B_k\ge2$ be integers, and put
+\[
+(q_1,\dots,q_{2k+1})=(B_k,\dots,B_1,\;b_0,\;B_1,\dots,B_k),\qquad P=B_1B_2\cdots B_k,\qquad N=b_0P^2,
+\]
+with $P=1$ for $k=0$. A \emph{word} is a sequence $d_1d_2\cdots d_{2k+1}$ of integers with $0\le d_i<q_i$. We identify it with the number $\sum_i d_i\prod_{j>i}q_j$; this is the usual bijection between the words and $\{0,1,\dots,N-1\}$, and $d_1$ is the most significant digit. We call $b_0$ the \emph{middle radix} and $B_1,\dots,B_k$ the \emph{outer radices}.
+
+Since $q_i=q_{2k+2-i}$, the reversed sequence $d_{2k+1}\cdots d_1$ is again a word; $R(x)$ denotes the reversal of the word $x$. So $R$ is a map from $\{0,\dots,N-1\}$ to itself with $R(R(x))=x$. Finally let
+\[
+f(x)=\bigl(R(x)+1\bigr)\bmod N .
+\]
+\end{definition}
+
+The map $f$ is a composition of two bijections, hence a permutation of the $N$ words. (Adding $1$ first and then reversing gives the permutation $RfR$, which has the same cycle lengths.) It splits $\{0,\dots,N-1\}$ into \emph{cycles}; the \emph{length} of a cycle is the number of its elements.
+
+\begin{example}\label{ex:uniform}
+\emph{One base.} Let $b\ge2$ and $n\ge1$. The words with $n$ digits in base $b$ are the case $k=\lfloor n/2\rfloor$, $B_1=\dots=B_k=b$, and $b_0=b$ if $n$ is odd, $b_0=1$ if $n$ is even. In the second case the middle digit is always $0$ and may be ignored. Here $N=b^n$ and $P=b^{\lfloor n/2\rfloor}$.
+\end{example}
+
+\begin{example}
+For $b=2$, $n=3$ the permutation is the single cycle $0,1,5,6,4,2,3,7$. For $b=2$, $n=2$ there are two cycles, $(0,1,3)$ and $(2)$.
+\end{example}
+
+\paragraph{Notation for one outer pair.}
+Let $k\ge1$. We write $B=B_k$ for the outermost radix and $M=N/B^2$ for the number of words with the radices $B_{k-1},\dots,B_1,b_0,B_1,\dots,B_{k-1}$, which we call \emph{middle words}. A word is then a triple
+\[
+(a,m,c)=(aM+m)B+c,\qquad 0\le a,c<B,\quad 0\le m<M .
+\]
+Let $r$ be the reversal of middle words and $g(m)=(r(m)+1)\bmod M$; this is the same kind of map, with one outer pair less. Then $R(a,m,c)=(c,r(m),a)$. The largest middle word $M-1$ has all digits maximal, so $r(M-1)=M-1$ and $g(M-1)=0$, and $M-1$ is the only middle word with $g(m)=0$, since $g$ is a bijection. Let $Z$ be the set of words with last digit $0$; its $BM$ elements are written $(a,m)$ instead of $(a,m,0)$.
+
+\begin{lemma}[First return; \status{paper}]\label{lem:return}
+Let $k\ge1$.
+\begin{enumerate}[label=(\roman*)]
+\item Every cycle of $f$ contains an element of $Z$.
+\item From $(a,m)\in Z$ the first return to $Z$ takes $2(B-1-a)+1$ steps, an odd number, and leads to
+\[
+F(a,m)=\begin{cases}\bigl(B-1-a,\;g(m)\bigr)&\text{if }m\ne M-1,\\[2pt] \bigl(-a\bmod B,\;0\bigr)&\text{if }m=M-1.\end{cases}
+\]
+\item $F$ is a permutation of $Z$. Each cycle of $f$ meets $Z$ in the elements of exactly one cycle of $F$. The lengths of the two cycles have the same parity.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Adding $1$ to $R(a,m,c)=(c,r(m),a)$ gives
+\begin{align}
+f(a,m,c)&=(c,\,r(m),\,a+1) &&\text{if }a<B-1,\label{eq:s1}\\
+f(a,m,c)&=(c,\,g(m),\,0) &&\text{if }a=B-1,\ m\ne M-1,\label{eq:s2}\\
+f(a,m,c)&=((c+1)\bmod B,\,0,\,0) &&\text{if }a=B-1,\ m=M-1.\label{eq:s3}
+\end{align}
+In the second line $r(m)\ne M-1$, since $m\ne M-1$ and $r$ is a bijection with $r(M-1)=M-1$. So $g(m)=r(m)+1$, and the carry ends in the middle word. In the third line $r(m)=M-1$ and the carry reaches the first digit.
+
+(i) By \eqref{eq:s2} and \eqref{eq:s3} a word with first digit $B-1$ is followed by an element of $Z$. If a cycle had no word with first digit $B-1$, then \eqref{eq:s1} would apply at each of its words, and two steps would always lead from $(a,m,c)$ to $(a+1,m,c+1)$; the first digit cannot grow for ever.
+
+(ii) Applying \eqref{eq:s1} repeatedly from $(a,m,0)$, we are at $(a+j,m,j)$ after $2j$ steps for $0\le j\le B-1-a$, and at $(j,r(m),a+j+1)$ after $2j+1$ steps for $0\le j<B-1-a$. Indeed \eqref{eq:s1} applies at $(a+j,m,j)$ for $j<B-1-a$, and at $(j,r(m),a+j+1)$ since then $j<B-1$ as well; and $r(r(m))=m$. All these words except the first have a nonzero last digit. After $2(B-1-a)$ steps we are at $(B-1,m,B-1-a)$, and the next step leads to $Z$, by \eqref{eq:s2} to $(B-1-a,g(m),0)$ and by \eqref{eq:s3} to $((B-a)\bmod B,0,0)$.
+
+(iii) $F$ is the first return map of a permutation of a finite set. So it is a permutation, and the elements of $Z$ on a cycle of $f$ form one cycle of $F$. If that cycle of $F$ has $\ell$ elements, the length of the cycle of $f$ is a sum of $\ell$ odd numbers.
+\end{proof}
+
+\section{Even middle radix: one cycle}
+
+\begin{theorem}[\status{Lean, paper}]\label{thm:even}
+If $b_0$ is even, then $f$ is a single cycle of length $N$, for all $k\ge0$ and all outer radices.
+\end{theorem}
+\begin{proof}
+We use induction on $k$. For $k=0$ the reversal is the identity and $f(x)=(x+1)\bmod b_0$ is a single cycle. Let $k\ge1$, and suppose that $g$ is a single cycle on the $M$ middle words. Here $M=b_0(B_1\cdots B_{k-1})^2$ is even.
+
+\emph{Colours.} Every middle word is $g^i(0)$ for exactly one $i$ with $0\le i<M$; let $\varepsilon(m)\in\{0,1\}$ be the parity of this $i$. As $M$ is even, $\varepsilon(g(m))=1-\varepsilon(m)$ for every $m$. Also $\varepsilon(0)=0$, and $\varepsilon(M-1)=1$ because $g(M-1)=0$.
+
+\emph{A better coordinate.} For $(a,m)\in Z$ put $u=a$ if $\varepsilon(m)=0$ and $u=B-1-a$ if $\varepsilon(m)=1$. For fixed $m$ this is a bijection between the digits $a$ and the digits $u$, so $(u,m)$ is a coordinate on $Z$. We compute $F$ in this coordinate with Lemma~\ref{lem:return}.
+
+If $m\ne M-1$, then $a$ becomes $B-1-a$ and the colour changes, so $u$ stays the same. If $m=M-1$, the colour is $1$ and $u=B-1-a$; afterwards the first digit is $-a\bmod B=(u+1)\bmod B$, the middle word is $0$ and its colour is $0$, so the new coordinate is $(u+1)\bmod B$. Hence
+\[
+(u,m)\longmapsto\begin{cases}(u,\,g(m))&\text{if }m\ne M-1,\\ ((u+1)\bmod B,\;0)&\text{if }m=M-1.\end{cases}
+\]
+Starting from $(u,0)$, the middle word runs through all $M$ middle words while $u$ stays fixed, and after $M$ steps we are at $((u+1)\bmod B,0)$. So $F$ is a single cycle on the $BM$ elements of $Z$. By Lemma~\ref{lem:return}(i) and (iii), $f$ is a single cycle, and its length is $N$.
+\end{proof}
+
+The proof shows that the first return map is an odometer: the middle word is the fast wheel, and one full turn of it moves $u$ by one.
+
+\section{Odd middle radix: the number of cycles and their lengths}\label{sec:odd}
+
+\begin{theorem}[\status{paper}]\label{thm:odd}
+Let $b_0$ be odd. Then $f$ has exactly $\lfloor P/2\rfloor+1$ cycles. The cycle that contains $0$ has odd length. If $P$ is odd, it is the only cycle of odd length; if $P$ is even, there is exactly one other cycle of odd length.
+\end{theorem}
+\begin{proof}
+Give a cycle the \emph{weight} $1$ if its length is odd and $2$ if its length is even. Let $S$ be the sum of the weights of the cycles of $f$ and $O$ the number of cycles of odd length. We show by induction on $k$:
+\begin{equation}\label{eq:claim}
+\begin{gathered}
+S=P;\qquad O=1\text{ if $P$ is odd, and }O=2\text{ if $P$ is even};\\
+\text{the cycle through $0$ has odd length.}
+\end{gathered}
+\end{equation}
+For $k=0$ there is one cycle, of odd length $b_0$, and $P=1$. Let $k\ge1$ and suppose that \eqref{eq:claim} holds for $g$, with $P'=P/B$ in place of $P$. By Lemma~\ref{lem:return}(iii) we may count the cycles of $F$, with their parities, instead of those of $f$. The second coordinate of $F(a,m)$ is $g(m)$ in both cases, so each cycle of $F$ lies over one cycle $K$ of $g$. Let $K$ have length $L$. We follow $F$ for $L$ steps, once round $K$, and note what happens to the first digit $a$.
+
+\emph{Case 1: $0\notin K$.} Then $M-1\notin K$, and each step replaces $a$ by $B-1-a$.
+If $L$ is even, $a$ is unchanged after $L$ steps. So there are $B$ cycles of $F$ over $K$, all of even length $L$. Their total weight is $2B$.
+If $L$ is odd, $a$ becomes $B-1-a$ after $L$ steps. A digit with $a=B-1-a$ gives a cycle of odd length $L$, and two different digits $a$, $B-1-a$ together give one cycle of even length $2L$. The total weight is the number of digits, $B$. A fixed digit exists only for odd $B$, and then there is exactly one.
+
+\emph{Case 2: $0\in K$.} Then $L$ is odd by the induction hypothesis. Start over the middle word $0$. The last of the $L$ steps starts over $M-1$, because $g(M-1)=0$. The $L-1$ steps before it each replace $a$ by $B-1-a$; since $L-1$ is even, they leave $a$ unchanged. The last step replaces $a$ by $-a\bmod B$. As before, a digit with $a=-a\bmod B$ gives a cycle of odd length $L$, two different digits $a$, $-a\bmod B$ give one of length $2L$, and the total weight is $B$. The fixed digits are $a=0$ and, if $B$ is even, $a=B/2$. The digit $a=0$ belongs to the cycle through the word $0$, so this cycle has odd length.
+
+In all cases the total weight of the cycles over $K$ is $B$ times the weight of $K$, so $S=P'B=P$. Now count the odd cycles. If $B$ is odd, each odd cycle $K$ gives exactly one, so $O$ has the same value for $f$ as for $g$, and $P$ has the same parity as $P'$. If $B$ is even, only the cycle through $0$ gives odd cycles, namely two, so $O=2$, and $P$ is even. This proves \eqref{eq:claim}.
+
+Let $E$ be the number of cycles of even length. Then $S=O+2E$, and the number of cycles is $O+E=(S+O)/2$. This is $(P+1)/2$ for odd $P$ and $(P+2)/2$ for even $P$, in both cases $\lfloor P/2\rfloor+1$.
+\end{proof}
+
+\begin{proposition}[\status{paper}]\label{prop:zero}
+Let $b_0$ be odd. Then the cycle of $f$ that contains $0$ has length $(b_0+1)P-1$. In particular, on the words with an even number $n$ of digits in base $b$ it has length $2b^{n/2}-1$.
+\end{proposition}
+\begin{proof}
+We use induction on $k$. For $k=0$ the only cycle has length $b_0$, and $P=1$. Let $k\ge1$, and let $K$ be the cycle of $g$ that contains $0$. By the induction hypothesis its length is $L=(b_0+1)P/B-1$, which is odd because $b_0+1$ is even.
+
+We follow $F$ from $(0,0)$ for $L$ steps, once round $K$. As in Case~2 of the proof of Theorem~\ref{thm:odd}, only the last of these steps starts over $M-1$, and each of the $L-1$ steps before it replaces the first digit $a$ by $B-1-a$. So the steps start at the first digits $0,B-1,0,\dots,B-1,0$, that is, $\frac12(L+1)$ times at $0$ and $\frac12(L-1)$ times at $B-1$. The last step leads from $(0,M-1)$ to $(0,0)$. The $L$ starting points are distinct, because their middle words are the $L$ elements of $K$. So they are the cycle of $F$ through $(0,0)$.
+
+By Lemma~\ref{lem:return}(ii), a step of $F$ from $(0,m)$ stands for $2B-1$ steps of $f$, and one from $(B-1,m)$ for a single step. By Lemma~\ref{lem:return}(iii) the cycle of $f$ through $0$ therefore has length
+\[
+(2B-1)\,\frac{L+1}2+\frac{L-1}2=B(L+1)-1=(b_0+1)P-1 .
+\]
+For even $n$ we have $b_0=1$ and $P=b^{n/2}$.
+\end{proof}
+
+In base ten these are $19,199,1999,\dots$ steps for $n=2,4,6,\dots$; for odd $b$ and odd $n$ the length is $(b+1)b^{(n-1)/2}-1$.
+
+\begin{corollary}[\status{Lean, paper}]\label{cor:iff}
+\begin{enumerate}[label=(\roman*)]
+\item For $k\ge1$, $f$ is a single cycle if and only if the middle radix $b_0$ is even.
+\item Let $b\ge2$ and $n\ge2$. On the words with $n$ digits in base $b$, $f$ is a single cycle if and only if $n$ is odd and $b$ is even.
+\end{enumerate}
+\end{corollary}
+\begin{proof}
+If $b_0$ is even, use Theorem~\ref{thm:even}. If $b_0$ is odd and $k\ge1$, then $P\ge2$ and there are at least two cycles by Theorem~\ref{thm:odd}. Part (ii) is the case of Example~\ref{ex:uniform}, where $k=\lfloor n/2\rfloor\ge1$, and $b_0$ is even exactly when $n$ is odd and $b$ is even.
+\end{proof}
+
+\begin{example}
+In base ten there are $6$ cycles on the words with two digits, one cycle on those with three digits, and $51$ cycles on those with four. For $n=1$ the reversal is the identity and $f$ is a single cycle in every base.
+\end{example}
+
+\paragraph{A symmetry of the cycles.} The next statement holds for all radices, the one after it for an even middle radix.
+
+\begin{proposition}[\status{paper}]\label{prop:mirror}
+For all radices, each cycle of $f$ is mapped to itself by $x\mapsto-x\bmod N$.
+\end{proposition}
+\begin{proof}
+Let $A(x)=-x\bmod N$ and $C(x)=N-1-R(x)$. The number $N-1-x$ is the word whose digits are the complements $q_i-1-d_i$ of the digits of $x$; as $q_i=q_{2k+2-i}$, complement and reversal commute, so $C(C(x))=x$. Also $A(A(x))=x$ and $A(C(x))=(R(x)+1)\bmod N=f(x)$. So $f=AC$ and $AfA=CA=f^{-1}$. Therefore $A$ maps cycles of $f$ to cycles of $f$, and so does $C=Af$.
+
+\emph{Fixed points on one cycle.} Let a cycle of length $\ell$ be mapped to itself by $A$, hence also by $C$. Number its elements by $\mathbb Z/\ell$ so that $f$ is $i\mapsto i+1$. From $AfA=f^{-1}$ we get $A(i+1)=A(i)-1$, so $A(i)=s-i$ for some $s$, and $C(i)=A(f(i))=s-1-i$. The fixed points are the solutions of $2i=s$ and of $2i=s-1$ in $\mathbb Z/\ell$. If $\ell$ is odd, each equation has one solution; if $\ell$ is even, one of the numbers $s,s-1$ is even and the other odd, so one equation has two solutions and the other none. In both cases the number of fixed points of $A$ on the cycle and the number of fixed points of $C$ on it add up to $2$. On a cycle that $A$ does not map to itself, neither $A$ nor $C$ has a fixed point. So the number of cycles that $A$ maps to itself is $\frac12(\alpha+\gamma)$, where $\alpha$ and $\gamma$ are the numbers of all fixed points of $A$ and $C$.
+
+\emph{Counting them.} We have $\alpha=1$ if $N$ is odd and $\alpha=2$ if $N$ is even. A word is fixed by $C$ if and only if it equals its reversed complement. This means that each of the $k$ digits before the middle determines the digit in the mirrored place, with no other condition on this pair, and that the middle digit $d$ satisfies $2d=b_0-1$. So $\gamma=P$ if $b_0$ is odd, and $\gamma=0$ if $b_0$ is even.
+
+If $b_0$ is even, then $\frac12(\alpha+\gamma)=1$, and by Theorem~\ref{thm:even} there is only one cycle. If $b_0$ is odd, then $N=b_0P^2$ has the parity of $P$, and $\frac12(\alpha+\gamma)$ is $\frac12(P+1)$ or $\frac12(P+2)$ for odd or even $P$. By Theorem~\ref{thm:odd} this is the number of all cycles.
+\end{proof}
+
+\begin{proposition}[\status{paper}]\label{cor:odd}
+Let $b_0$ be even, let $x$ be a word and $t\ge0$, and suppose that $f^t(x)=N-1-R(x)$. Then $t$ is odd.
+\end{proposition}
+\begin{proof}
+Let $A$ and $C(x)=N-1-R(x)$ be as in the last proof. There we saw that $f=AC$, that $A$ and $C$ are their own inverses, and that $C$ has no fixed point if $b_0$ is even. So $CfC=C(AC)C=CA=f^{-1}$. Suppose $t=2j$ and put $y=f^j(x)$. Then $C(y)=f^{-j}(C(x))=f^{-j}(f^{2j}(x))=y$, a contradiction.
+\end{proof}
+
+% ==== added after the version of 23 December 2026, 06:28 ====
+\paragraph{All cycle lengths.} We return to odd $b_0$. The proofs of Theorem~\ref{thm:odd} and Proposition~\ref{prop:zero} can be combined. If one follows not only the parities but the lengths themselves, one gets all of them.
+
+\begin{theorem}[All cycle lengths; \status{paper}]\label{thm:lengths}
+Let $b_0$ be odd. For $1\le j\le k$ put
+\[
+P_j=B_1\cdots B_j,\qquad Q_j=B_{j+1}\cdots B_k,\qquad \ell_j=(b_0+1)P_j-B_j-1,\qquad w_j=(B_j-1)\,Q_j ,
+\]
+with $Q_k=1$. The cycles of $f$ are the following, and no others:
+\begin{itemize}
+\item the cycle through $0$, of length $(b_0+1)P-1$;
+\item for each $j=1,\dots,k$: $\lfloor w_j/2\rfloor$ cycles of length $2\,\ell_jQ_j$ and, if $w_j$ is odd, one more cycle, of length $\ell_jQ_j$.
+\end{itemize}
+\end{theorem}
+\begin{proof}
+We use induction on $k$. For $k=0$ there is only the cycle through $0$, of length $b_0$. Let $k\ge1$, $B=B_k$ and $P'=P/B$, and suppose that the theorem holds for $g$, whose outer radices are $B_1,\dots,B_{k-1}$. For $j<k$ the numbers $P_j$ and $\ell_j$ are the same for $g$ and for $f$. In place of $Q_j$ and $w_j$ the map $g$ has $Q_j'=Q_j/B$ and $w_j'=(B_j-1)Q_j'=w_j/B$.
+
+By Lemma~\ref{lem:return} each cycle of $f$ belongs to one cycle of $F$, and its length is the sum of the costs of the steps of $F$ on that cycle, where a step from $(a,m)$ costs
+\[
+\kappa(a)=2(B-1-a)+1,\qquad\text{so that}\qquad \kappa(a)+\kappa(B-1-a)=2B .
+\]
+Let $K$ be a cycle of $g$ and $L$ its length. We return to the cases in the proof of Theorem~\ref{thm:odd}.
+
+\emph{$0\notin K$, $L$ even.} There are $B$ cycles of $F$ over $K$, each with $L$ steps. They start alternately at a first digit $a$ and at $B-1-a$, so each cycle costs $\frac L2\cdot2B=LB$.
+
+\emph{$0\notin K$, $L$ odd.} Two different digits $a$, $B-1-a$ give together one cycle of $F$ with $2L$ steps, $L$ from each of the two digits; it costs $L\cdot2B$. For odd $B$ there is also the digit with $a=B-1-a$. Then $\kappa(a)=B$, and its cycle, with $L$ steps, costs $LB$.
+
+\emph{$0\in K$.} By the induction hypothesis $L=(b_0+1)P'-1$, which is odd. Start at $(a,0)$ and go once round $K$. The steps start alternately at the first digits $a$ and $B-1-a$, beginning and ending with $a$, and cost
+\[
+\tfrac{L+1}2\,\kappa(a)+\tfrac{L-1}2\,\kappa(B-1-a)=(L+1)B-1-2a ;
+\]
+the walk is then at $(-a\bmod B,0)$. The digit $a=0$ gives the cycle through~$0$, of length $(L+1)B-1=(b_0+1)P-1$. Two different digits $a$, $B-a$ with $1\le a\le B-1$ give together one cycle of length
+\[
+2(L+1)B-2-2a-2(B-a)=2(LB-1).
+\]
+If $B$ is even, $a=B/2$ gives one cycle of length $(L+1)B-1-B=LB-1$. Now $LB-1=(b_0+1)P-B-1=\ell_k$, $Q_k=1$ and $w_k=B-1$. The number of pairs is $\lfloor(B-1)/2\rfloor=\lfloor w_k/2\rfloor$, and $w_k$ is odd exactly when $B$ is even. So the cycles over $K$ are the cycle through $0$ and those that the theorem lists for $j=k$.
+
+\emph{The part $j<k$.} The other cycles of $g$ do not contain $0$. By the induction hypothesis they are, for each $j<k$, $\lfloor w_j'/2\rfloor$ cycles of the even length $2\ell_jQ_j'$ and, if $w_j'$ is odd, one of length $\ell_jQ_j'$. In that last case $B_j$ is even and $Q_j'$ is odd; then $\ell_j$ is odd because $b_0+1$ is even, and so $\ell_jQ_j'$ is odd. By the first two cases, and with $Q_j'B=Q_j$, all these together give cycles of length $2\ell_jQ_j$, in the number
+\[
+\lfloor w_j'/2\rfloor\,B+\bigl[w_j'\text{ odd}\bigr]\,\lfloor B/2\rfloor=\lfloor w_j'B/2\rfloor=\lfloor w_j/2\rfloor ,
+\]
+where the bracket is $1$ if $w_j'$ is odd and $0$ if not, and one cycle of length $\ell_jQ_j$ if $w_j'$ and $B$ are both odd, that is, if $w_j$ is odd.
+\end{proof}
+
+The lengths listed for different $j$ are different. For $\ell_jQ_j=(b_0+1)P-(B_j+1)Q_j$, and this increases strictly with~$j$: if $j<i$, then $(B_j+1)Q_j\ge3B_iQ_i>(B_i+1)Q_i$. It is also less than the length $(b_0+1)P-1$ of the cycle through~$0$. The lengths $2\ell_jQ_j$ are even. A cycle of length $\ell_jQ_j$ occurs only if $B_j$ is even and $Q_j$ is odd, that is, for at most one~$j$, and its length is odd.
+
+\begin{example}
+For four decimal digits, $b_0=1$ and $B_1=B_2=10$. The cycle through $0$ has length $199$. For $j=1$ we have $\ell_1=9$, $Q_1=10$, $w_1=90$: $45$ cycles of length $180$. For $j=2$ we have $\ell_2=189$, $Q_2=1$, $w_2=9$: $4$ cycles of length $378$ and one of length $189$. These are $51$ cycles with $199+45\cdot180+4\cdot378+189=10000$ words.
+\end{example}
+
+% ==== end of the added part ====
+
+\section{Leading zeros dropped}\label{sec:drop}
+
+\begin{definition}
+Fix a base $b\ge2$. For an integer $x\ge1$ with digits $d_1d_2\cdots d_n$ in base $b$, where $d_1\neq0$, let
+\[
+D(x)=1+\sum_{i=1}^n d_i\,b^{\,i-1}.
+\]
+That is, $x$ is written backwards, zeros at the front are dropped, and $1$ is added. The \emph{walk} from $x$ is $x,D(x),D^2(x),\dots$. Let $\Gamma=\{2,3,\dots,b\}$.
+\end{definition}
+
+For $1\le x<b$ we have $D(x)=x+1$, and $D(b^j)=2$ for all $j\ge0$. In particular $D$ permutes $\Gamma$ in one cycle $2\to3\to\dots\to b\to2$ of length $b-1$ (a fixed point if $b=2$).
+
+\begin{definition}
+Let $T(x)$ be the least $t\ge0$ with $D^t(x)\in \Gamma$, and $T(x)=\infty$ if there is none. For $n\ge1$ let
+\[
+W(n)=\begin{cases}(b-1)\,n&\text{if $n$ is even,}\\(b-1)(n-1)+1&\text{if $n$ is odd,}\end{cases}
+\qquad p_1=1,\qquad p_n=b^{\,n-1}+1\ \ (n\ge2).
+\]
+\end{definition}
+
+So $p_n$ has $n$ digits, for $n\ge2$ the digits $1,0,\dots,0,1$. In base ten $W=1,18,19,36,37,54,\dots$ and $p=1,11,101,1001,\dots$. The function $W$ satisfies $W(n+2)=W(n)+2(b-1)$, and it is strictly increasing, since $W(n+1)-W(n)$ is $2b-3\ge1$ for odd $n$ and $1$ for even $n$.
+
+\begin{theorem}[\status{Lean, paper}]\label{thm:reach}
+For every base $b\ge2$, the walk from every $x\ge1$ reaches the cycle $2,3,\dots,b$. So this is the only cycle of $D$ on the positive integers, and $T(x)$ is finite for all $x\ge1$.
+\end{theorem}
+
+\begin{theorem}[\status{Lean, paper}]\label{thm:longest}
+Let $b\ge2$ and $n\ge1$.
+\begin{enumerate}[label=(\roman*)]
+\item $T(x)\le W(n)$ for all $x$ with $1\le x\le b^n$.
+\item $T(p_n)=W(n)$.
+\item $T(x)<W(n)$ for all $x$ with $1\le x<p_n$.
+\end{enumerate}
+So $W(n)$ is the largest value of $T$ on the numbers with $n$ digits, and $p_n$ is the least number at which $T$ takes this value.
+\end{theorem}
+
+\begin{corollary}[\status{paper}]\label{cor:records}
+Call $x\ge1$ a \emph{record} if $T(y)<T(x)$ for all $y$ with $1\le y<x$. The records are exactly $p_1<p_2<p_3<\cdots$, with the values $W(1)<W(2)<W(3)<\cdots$. In base ten the values are $1+9(n-1)$ for odd $n$ and $9n$ for even $n$.
+\end{corollary}
+\begin{proof}
+By Theorem~\ref{thm:longest}(ii) and (iii) each $p_n$ is a record. Let $x\ge1$ be none of the $p_n$, and choose $n$ with $p_n<x<p_{n+1}$. Then $x\le b^n$, so $T(x)\le W(n)=T(p_n)$ by (i) and (ii), and $x$ is not a record.
+\end{proof}
+
+For the proof of the two theorems it is convenient to count at least one step. Let $\tau(x)$ be the least $t\ge1$ with $D^t(x)\in \Gamma$, or $\infty$. If $x\notin \Gamma$, then $\tau(x)=T(x)$; if $x\in \Gamma$, then $\tau(x)=1$ and $T(x)=0$. So always
+\begin{equation}\label{eq:Ttau}
+T(x)\le\tau(x).
+\end{equation}
+
+\begin{lemma}[\status{paper}]\label{lem:tau}
+Let $x,z\ge1$.
+\begin{enumerate}[label=(\roman*)]
+\item $D(bz)=D(z)$ and $\tau(bz)=\tau(z)$.
+\item $\tau(x)\le s+\tau(D^s(x))$ for every $s\ge0$.
+\item $\tau(b^j)=1$ for every $j\ge0$, and $\tau(x)=1$ for $1\le x\le b$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(i) The digits of $bz$ are those of $z$ followed by a $0$, which contributes nothing to $D(bz)$. After the first step the two walks agree, and $\tau$ depends only on what happens from the first step on. (ii) If $t=\tau(D^s(x))$ is finite, then $D^{s+t}(x)\in \Gamma$ and $s+t\ge1$. (iii) $D(b^j)=2\in \Gamma$, and $D(x)=x+1\in \Gamma$ for $1\le x<b$.
+\end{proof}
+
+\paragraph{Three-part notation.} Let $n\ge2$. A number $x$ with $b^{n-1}\le x<b^n$ whose last digit is not $0$ can be written in exactly one way as
+\[
+x=[a,m,c]:=(a\,b^{n-2}+m)\,b+c,\qquad 1\le a,c\le b-1,\quad 0\le m<b^{n-2},
+\]
+with first digit $a$, last digit $c$, and $m$ the number formed by the $n-2$ digits between them ($m=0$ if $n=2$). Let $r(m)$ be the number formed by these $n-2$ digits in reverse order, leading zeros included. Then $0\le r(m)<b^{n-2}$, $r(r(m))=m$, and
+\begin{equation}\label{eq:Dabc}
+D([a,m,c])=\bigl(c\,b^{n-2}+r(m)\bigr)b+a+1 .
+\end{equation}
+If $a<b-1$, this is $[c,r(m),a+1]$.
+
+\begin{lemma}[One phase; \status{paper}]\label{lem:phase}
+Let $n\ge2$ and $x=[a,m,c]$ as above. Put
+\[
+\begin{array}{llll}
+s=2(b-1-a)+1,\quad&e=c+b-1-a,\quad&z=e\,b^{n-2}+r(m)+1\quad&\text{if }a\ge c,\\[2pt]
+s=2(b-1-c)+2,\quad&e=a+b-c,\quad&z=e\,b^{n-2}+m+1\quad&\text{if }a<c.
+\end{array}
+\]
+Then $D^s(x)=bz$. The numbers $D^i(x)$ with $0\le i<s$ have $n$ digits and do not end in~$0$. Moreover
+\begin{gather}
+1\le s\le 2(b-1-a)+1,\qquad 1\le e\le b-1,\qquad e\,b^{n-2}\le z\le b^{n-1},\label{eq:ph1}\\
+s+2(b-1-e)\le 2b-3,\label{eq:ph2}
+\end{gather}
+and equality in \eqref{eq:ph2} holds if and only if $c=1$ \textup(and so $a\ge c$\textup).
+\end{lemma}
+\begin{proof}
+\emph{Case $a\ge c$.} As long as the first digits are less than $b-1$, two steps lead from $[a,m,c]$ by way of $[c,r(m),a+1]$ to $[a+1,m,c+1]$. So $D^{2j}(x)=[a+j,m,c+j]$ for $0\le j\le b-1-a$: for $j<b-1-a$ the first digits $a+j$ and $c+j\le a+j$ of the two numbers concerned are less than $b-1$. For $j=b-1-a$ the first digit is $b-1$, and by \eqref{eq:Dabc} the next number is
+\[
+\bigl((c+b-1-a)\,b^{n-2}+r(m)\bigr)b+b=\bigl(e\,b^{n-2}+r(m)+1\bigr)b=bz .
+\]
+These are $2(b-1-a)+1=s$ steps. Here $1\le e\le b-1$, and $z\le(e+1)b^{n-2}\le b^{n-1}$. Finally $s+2(b-1-e)=2(b-1-a)+1+2(a-c)=2(b-1-c)+1\le2b-3$, with equality exactly for $c=1$.
+
+\emph{Case $a<c$.} In the same way $D^{2j}(x)=[a+j,m,c+j]$ for $0\le j\le b-1-c$; for $j<b-1-c$ the first digits $a+j<c+j<b-1$ are small enough. For $j=b-1-c$ the number is $[a+b-1-c,m,b-1]$. Its first digit is less than $b-1$, so the next number is $[b-1,r(m),a+b-c]$, and the one after it is
+\[
+\bigl((a+b-c)\,b^{n-2}+m\bigr)b+b=\bigl(e\,b^{n-2}+m+1\bigr)b=bz .
+\]
+These are $2(b-1-c)+2=s$ steps. Again $1\le e\le b-1$ and $z\le b^{n-1}$. Since $c\ge a+1$, we have $s\le2(b-1-a)$, and $s+2(b-1-e)=2(b-1-c)+2+2(c-a-1)=2(b-1-a)\le2b-4$; here equality in \eqref{eq:ph2} does not occur, and $c\ne1$.
+
+In both cases all numbers before $bz$ are of the form $[\cdot,\cdot,\cdot]$, so they have $n$ digits and do not end in~$0$.
+\end{proof}
+
+Since $e\le b-1$, \eqref{eq:ph2} contains the bound $s\le2b-3$.
+
+\begin{proof}[Proof of Theorem~\ref{thm:reach} and of Theorem~\ref{thm:longest}\textup{(i)}]
+For $n\ge0$ let $\mu(n)=\max\{\tau(x):1\le x\le b^n\}$, which might be $\infty$. This is nondecreasing in $n$, and $\mu(0)=\mu(1)=1$ by Lemma~\ref{lem:tau}(iii). We show
+\begin{align}
+\mu(n)&\le 2b-3+\mu(n-1)&&(n\ge2),\label{eq:one}\\
+\mu(n)&\le 2b-2+\mu(n-2)&&(n\ge3).\label{eq:two}
+\end{align}
+
+\emph{Proof of \eqref{eq:one}.} Let $n\ge2$ and $1\le x\le b^n$. If $x\le b^{n-1}$, then $\tau(x)\le\mu(n-1)$. If the last digit of $x$ is $0$, then $x=bz$ with $1\le z\le b^{n-1}$, and $\tau(x)=\tau(z)\le\mu(n-1)$ by Lemma~\ref{lem:tau}(i). In the remaining case $x$ has $n$ digits and Lemma~\ref{lem:phase} applies: $D^s(x)=bz$ with $1\le z\le b^{n-1}$ and $s\le2b-3$, so $\tau(x)\le s+\tau(bz)=s+\tau(z)\le2b-3+\mu(n-1)$.
+
+\emph{Proof of \eqref{eq:two}.} Let $n\ge3$ and $1\le x\le b^n$. If $x\le b^{n-1}$ or the last digit of $x$ is $0$, the proof of \eqref{eq:one} gives $\tau(x)\le\mu(n-1)$, and $\mu(n-1)\le2b-3+\mu(n-2)$ by \eqref{eq:one}. Otherwise take $s,z,e$ from Lemma~\ref{lem:phase}; then $\tau(x)\le s+\tau(z)$ with $s\le2b-3$.
+
+If $z=b^{n-1}$, then $\tau(z)=1\le\mu(n-2)$. If the last digit of $z$ is $0$ and $z<b^{n-1}$, then $z=bz'$ with $1\le z'\le b^{n-2}$ and $\tau(z)=\tau(z')\le\mu(n-2)$. In both cases $\tau(x)\le2b-3+\mu(n-2)$.
+
+In the remaining case $b^{n-2}\le z<b^{n-1}$, so $z$ has $n-1\ge2$ digits, and its last digit is not $0$. Let $a'$ be its first digit. From $z\ge e\,b^{n-2}$ we get $a'\ge e$. We apply Lemma~\ref{lem:phase} to $z$, with $n-1$ in place of $n$: there are $s'$ and $z'$ with $D^{s'}(z)=bz'$, $1\le z'\le b^{n-2}$ and $s'\le2(b-1-a')+1\le2(b-1-e)+1$. By \eqref{eq:ph2}, $s+s'\le2b-2$. So
+\[
+\tau(x)\le s+\tau(z)\le s+s'+\tau(z')\le2b-2+\mu(n-2).
+\]
+
+\emph{Conclusion.} We have $\mu(1)=1=W(1)$. By \eqref{eq:one}, $\mu(2)\le2b-2=W(2)$. By \eqref{eq:two} and $W(n)=W(n-2)+2(b-1)$, it follows by induction that $\mu(n)\le W(n)$ for all $n\ge1$. In particular $\tau(x)$ is finite for all $x\ge1$, which is Theorem~\ref{thm:reach}: a walk that meets $\Gamma$ stays in $\Gamma$ and runs round it, so there is no other cycle. And $T(x)\le\tau(x)\le W(n)$ for $1\le x\le b^n$ by \eqref{eq:Ttau}.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:longest}\textup{(ii)} and \textup{(iii)}]
+We use that $T(x)=1+T(D(x))$ for $x\notin \Gamma$, and that every number greater than $b$ lies outside $\Gamma$.
+
+(ii) For $n=1$, $T(1)=1$ since $D(1)=2$. Let $n\ge2$, so $p_n=[1,0,1]$. Case $a=c=1$ of the proof of Lemma~\ref{lem:phase}, where $r(0)=0$, shows that the walk passes through
+\[
+[1,0,1],\ [1,0,2],\ [2,0,2],\ [2,0,3],\ \dots,\ [b-1,0,b-1]
+\]
+(for $b=2$ this is only the number $[1,0,1]$)
+and that after $s=2(b-2)+1=2b-3$ steps it is at $bz$ with $z=(b-1)b^{n-2}+1$. All the numbers displayed, and $bz$, are greater than $b$, so
+\begin{equation}\label{eq:Tpn}
+T(p_n)=2b-3+T(bz)=2b-2+T(D(z)),
+\end{equation}
+where we used $D(bz)=D(z)$.
+
+For $n=2$, $z=b$ and $D(z)=2$, so $T(p_2)=2b-2=W(2)$.
+
+For $n=3$, $z=(b-1)b+1$ has the digits $b-1,1$, and $D(z)=b+(b-1)+1=2b$. This is not in $\Gamma$, and $D(2b)=D(2)\in \Gamma$. So $T(2b)=1$ and $T(p_3)=2b-1=W(3)$.
+
+For $n\ge4$, $z$ has the $n-1$ digits $b-1,0,\dots,0,1$, and $D(z)=b^{n-2}+(b-1)+1=b\,p_{n-2}$. Neither $p_{n-2}$ nor $b\,p_{n-2}$ is in $\Gamma$, as both are greater than $b$, and $D(b\,p_{n-2})=D(p_{n-2})$, so $T(b\,p_{n-2})=T(p_{n-2})$. Hence $T(p_n)=2(b-1)+T(p_{n-2})$, and $T(p_n)=W(n)$ follows by induction.
+
+(iii) For $n=1$ there is no such $x$. For $n\ge2$ and $1\le x<p_n$ we have $x\le b^{n-1}$, so $T(x)\le W(n-1)<W(n)$ by (i).
+\end{proof}
+
+\begin{example}
+In base ten the walk from $p_4=1001$ passes through $1001,1002,2002,\dots,9009$ and $9010$ after $17$ steps. Then come $110$ and $12$. The walk from $p_2=11$ also has $12$ as its second number, so from here on both agree, and $T(1001)=19+T(12)=19+17=36$.
+\end{example}
+
+For even $n$ the longest walk starts at a single number, for odd $n$ in general at many.
+
+\begin{theorem}[\status{paper}]\label{thm:all}
+Let $b\ge2$ and $n\ge2$.
+\begin{enumerate}[label=(\roman*)]
+\item If $n$ is even, $p_n$ is the only number $x$ with $n$ digits and $T(x)=W(n)$.
+\item If $n=2k+1$ with $k\ge1$, the numbers $x$ with $n$ digits and $T(x)=W(n)$ are exactly those with the digits
+\[
+d_1\,d_2\cdots d_{k+1}\;\underbrace{0\cdots0}_{k-1}\;1,\qquad d_1\ge1,\qquad d_1+d_2+\dots+d_{k+1}\le b-1 .
+\]
+There are $\binom{b+k-1}{k+1}$ of them.
+\end{enumerate}
+\end{theorem}
+
+In base ten these are $1,45,1,165,1$ numbers for $n=2,\dots,6$. For $n=3$ they are the numbers $d_1d_21$ with $d_1\ge1$ and $d_1+d_2\le9$. The case $n=1$ is left out because it is different: there $x=1$ is the only start with $T(x)=W(1)=1$, as the other one-digit numbers lie on the cycle.
+
+\begin{proof}
+For $n\ge1$ let $\Omega_n$ be the set of the numbers $x$ with $n$ digits and $\tau(x)=W(n)$. All $x$ with one digit have $\tau(x)=1$, so $\Omega_1=\{1,\dots,b-1\}$. For $n\ge2$ we have $W(n)\ge2$, while $\tau(x)=1$ and $T(x)=0$ for $x\in \Gamma$; so $\Omega_n$ is the set of the $x$ with $n$ digits and $T(x)=W(n)$. We use $\mu(n)\le W(n)$ from the proof of Theorem~\ref{thm:longest}(i). An element of $\Omega_n$ with $n\ge2$ does not end in $0$: otherwise $\tau(x)\le\mu(n-1)\le W(n-1)<W(n)$ by Lemma~\ref{lem:tau}(i).
+
+\emph{Equality in Lemma~\ref{lem:phase}.} By the lemma, equality in \eqref{eq:ph2} holds only for $c=1$; then $s=2(b-1-a)+1$, $e=b-a$ and $z=(b-a)b^{n-2}+r(m)+1$. And $s=2(b-1-a)+1$ holds only in the case $a\ge c$, since $s=2(b-c)\le2(b-1-a)$ for $a<c$.
+
+\emph{Two digits.} Let $x=[a,0,c]\in\Omega_2$, and take $s,z,e$ from Lemma~\ref{lem:phase}. Here $z\le b$, so $\tau(z)=1$ and $2b-2=\tau(x)\le s+1$. So $s=2b-3$, hence $e=b-1$ and equality holds in \eqref{eq:ph2}. Therefore $c=1$ and $a=b-e=1$, and $x=p_2$. By Theorem~\ref{thm:longest}(ii), $\Omega_2=\{p_2\}$.
+
+\emph{From $n$ to $n-2$.} Let $n\ge3$, and let $x$ be a number with $n$ digits. Let $d_1,d_2$ be its first two digits, $c$ its last digit, and $w$ the number formed by the $n-3$ digits between $d_2$ and $c$ ($w=0$ if $n=3$). We claim:
+\begin{equation}\label{eq:omega}
+\begin{gathered}
+x\in\Omega_n\iff c=1,\quad d_1+d_2\le b-1\quad\text{and}\quad \tau(z')=W(n-2),\\
+\text{where }z'=(d_1+d_2)\,b^{n-3}+w+1 .
+\end{gathered}
+\end{equation}
+
+\emph{Proof of ``$\Leftarrow$''.} With $a=d_1$ we have $x=[a,m,1]$ and $a\ge c$. By Lemma~\ref{lem:phase}, $D^s(x)=bz$ with $s=2(b-1-a)+1$ and $z=(b-a)b^{n-2}+r(m)+1$. The last digit of $r(m)$ is $d_2\le b-2$. So adding $1$ causes no carry, and $z=[e,m',c']$ is a number with $n-1$ digits, with $e=b-a$, $c'=d_2+1$ and $m'$ the number formed by the digits of $w$ in reverse order. Since $c'\le b-d_1=e$, the case $a\ge c$ of the lemma applies to $z$: $D^{s'}(z)=bz'$ with $s'=2(b-1-e)+1$ and
+\[
+z'=(c'+b-1-e)\,b^{n-3}+w+1=(d_1+d_2)\,b^{n-3}+w+1 .
+\]
+The numbers $D^i(x)$ with $i<s$ and $D^i(z)$ with $i<s'$ have at least two digits and do not end in $0$, so they are greater than $b$; so are $bz$ and $bz'$, since $z,z'\ge2$. So $\tau(x)=s+\tau(z)=s+s'+\tau(z')$. As $s+s'=2(b-1-a)+1+2(a-1)+1=2b-2$, we get $\tau(x)=2b-2+W(n-2)=W(n)$.
+
+\emph{Proof of ``$\Rightarrow$''.} Let $x\in\Omega_n$. Then $c\ne0$, and we follow the proof of \eqref{eq:two}. If $z=b^{n-1}$ or $z$ ends in $0$, it gives $\tau(x)\le2b-3+W(n-2)<W(n)$. So we are in its last case, where $\tau(x)\le s+s'+\tau(z')$ with $s+s'\le2b-2$ and $\tau(z')\le W(n-2)$. Equality must hold everywhere: $\tau(z')=W(n-2)$, equality in \eqref{eq:ph2} for $x$, and $s'=2(b-1-a')+1=2(b-1-e)+1$. By the remark on equality, $c=1$, $e=b-d_1$ and $z=(b-d_1)b^{n-2}+r(m)+1$. Moreover the first digit $a'$ of $z$ is $e$, and its last digit $c'$ satisfies $1\le c'\le e$. The last digit of $r(m)$ is $d_2$, and $c'\neq0$, so $c'=d_2+1$. Hence $d_1+d_2=d_1+c'-1\le d_1+e-1=b-1$. So $x$ satisfies the first two conditions in \eqref{eq:omega}, and by the computation above $z'$ is the number stated there. This proves \eqref{eq:omega}.
+
+\emph{Even $n\ge4$.} Let $x\in\Omega_n$. If $w+1=b^{n-3}$, then $z'=(d_1+d_2+1)b^{n-3}$ with $d_1+d_2+1\le b$, and $\tau(z')=1<W(n-2)$ by Lemma~\ref{lem:tau}. So $w+1<b^{n-3}$, the number $z'$ has $n-2$ digits, and $z'\in\Omega_{n-2}$. By induction $z'=p_{n-2}=b^{n-3}+1$. So $d_1+d_2=1$ and $w=0$, that is $d_1=1$, $d_2=0$ and $x=p_n$. Together with Theorem~\ref{thm:longest}(ii) this proves (i).
+
+\emph{Odd $n=2k+1$.} For $n=3$ we have $z'=d_1+d_2+1$, and the condition $d_1+d_2\le b-1$ gives $z'\le b$ and $\tau(z')=1=W(1)$. So $\Omega_3$ consists of the numbers with the digits $d_1,d_2,1$ and $d_1+d_2\le b-1$, as stated. Let $k\ge2$ and suppose that (ii) holds for $n-2$. As in the even case, $x\in\Omega_n$ means that $c=1$, $d_1+d_2\le b-1$, $w+1<b^{n-3}$ and $z'\in\Omega_{n-2}$. The first digit of $z'$ is $d_1+d_2$, and the others are the $n-3$ digits of $w+1$. By the induction hypothesis $z'\in\Omega_{n-2}$ if and only if the digits of $w+1$ are $d_3,\dots,d_{k+1}$, then $k-2$ zeros and a $1$, with $(d_1+d_2)+d_3+\dots+d_{k+1}\le b-1$. Equivalently, the digits of $w$ are $d_3,\dots,d_{k+1}$ and $k-1$ zeros. This is the statement for $n$.
+
+\emph{The number.} We count the $(d_1-1,d_2,\dots,d_{k+1})$, that is, the $k+1$ nonnegative integers with sum at most $b-2$. There are $\binom{b-2+k+1}{k+1}$ of them.
+\end{proof}
+
+% ==== added after the version of 23 December 2026, 06:28 ====
+\paragraph{The number of steps as a sum.}
+So far Lemma~\ref{lem:phase} was used for bounds. But it gives the number of steps exactly, and in both of its cases $s=(b-c)+(e-a)$. This leads to the mean and the variance of~$T$.
+
+\begin{lemma}[One phase, exactly; \status{paper}]\label{lem:exact}
+Let $n\ge2$, and let $x$ be a number with $n$ digits, first digit $a$ and last digit~$c$. If $c=0$, let $x^*=x/b$. If $c\ne0$, so $x=[a,m,c]$, take $e$ from Lemma~\ref{lem:phase} and let $x^*=e\,b^{n-2}+\bigl((m'+1)\bmod b^{n-2}\bigr)$, where $m'=r(m)$ if $c\le a$ and $m'=m$ if $c>a$. Then $x^*$ has $n-1$ digits, and the following holds.
+\begin{enumerate}[label=(\roman*)]
+\item The first digit $e$ of $x^*$ depends only on $a$ and $c$, namely
+\[
+e=\begin{cases}a&\text{if }c=0,\\ c+b-1-a&\text{if }1\le c\le a,\\ a+b-c&\text{if }c>a.\end{cases}
+\]
+\item $\tau(x)=u+e-a+\tau(x^*)$, where $u=(-c)\bmod b$.
+\item For fixed $a$ and $c$ the map $x\mapsto x^*$ is a bijection from the numbers with $n$ digits, first digit $a$ and last digit $c$ to the numbers with $n-1$ digits and first digit $e$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+If $c=0$, then $e=a$, $u=0$, and $\tau(x)=\tau(x^*)$ by Lemma~\ref{lem:tau}(i). Part (iii) is clear.
+
+Let $c\ne0$. Take $s$ and $z$ from Lemma~\ref{lem:phase} too, so that $D^s(x)=bz$ and $z=e\,b^{n-2}+m'+1$. In both cases $s=(b-c)+(e-a)=u+e-a$. For $1\le i<s$ the number $D^i(x)$ has at least two digits and does not end in~$0$, so it is greater than~$b$. Also $bz>b$, since $z\ge2$. So no number of the walk from $D(x)$ to $D^s(x)$ lies in $\Gamma$, and $\tau(x)=s+\tau(bz)=s+\tau(z)$.
+
+Since $1\le e\le b-1$, $x^*$ has $n-1$ digits and first digit $e$, and $x^*=z$ except for $m'+1=b^{n-2}$. In that case $z=(e+1)b^{n-2}$ and $x^*=e\,b^{n-2}$ with $e+1\le b$, and $\tau(z)=1=\tau(x^*)$ by Lemma~\ref{lem:tau}. So $\tau(z)=\tau(x^*)$ always, which proves (ii). For (iii), the maps $m\mapsto m'$ and $m'\mapsto(m'+1)\bmod b^{n-2}$ are bijections of $\{0,\dots,b^{n-2}-1\}$.
+\end{proof}
+
+\begin{theorem}[\status{paper}]\label{thm:sum}
+Let $n\ge1$. For a number $x$ with $n$ digits let $x_0=x$ and $x_i=x_{i-1}^*$ for $1\le i\le n-1$, so that $x_i$ has $n-i$ digits. Let $a_i$ be the first digit of $x_i$, and $u_i=(-c_i)\bmod b$, where $c_i$ is the last digit of $x_{i-1}$. Then
+\begin{equation}\label{eq:sum}
+\tau(x)=1+u_1+u_2+\dots+u_{n-1}+a_{n-1}-a_0,
+\end{equation}
+and $x\mapsto(a_0,u_1,\dots,u_{n-1})$ is a bijection from the numbers with $n$ digits to $\{1,\dots,b-1\}\times\{0,\dots,b-1\}^{n-1}$.
+\end{theorem}
+\begin{proof}
+By Lemma~\ref{lem:exact}(ii), $\tau(x_{i-1})-\tau(x_i)=u_i+a_i-a_{i-1}$. We add these equations; $\tau(x_{n-1})=1$, as $x_{n-1}$ has one digit. The second claim is trivial for $n=1$ and follows by induction for $n\ge2$: $a_0$ and $u_1$ determine $c_1$ and $a_1$, and by Lemma~\ref{lem:exact}(iii), for given $a_0$ and $c_1$, $x$ corresponds to an arbitrary number $x_1$ with $n-1$ digits and first digit $a_1$; by the induction hypothesis $x_1$ corresponds to an arbitrary sequence $(u_2,\dots,u_{n-1})$.
+\end{proof}
+
+So for the numbers $x$ with $n$ digits and a given first digit, the quantity $\tau(x)-1+a_0-a_{n-1}$ takes each value exactly as often as the sum of the digits does for the words with $n-1$ digits; and $|a_{n-1}-a_0|\le b-2$. For $b=2$ all $a_i$ are $1$, and exactly $\binom{n-1}{t-1}$ numbers $x$ with $n$ binary digits have $\tau(x)=t$.
+
+\begin{example}
+In base ten let $x=1001$. The numbers $x_0,\dots,x_3$ are $1001,901,11,9$. The last digits $c_i$ are $1,1,1$, so $u_1=u_2=u_3=9$, and $\tau(x)=1+27+9-1=36$.
+\end{example}
+
+\paragraph{Mean and variance.}
+Now let $x$ be chosen at random, each of the $(b-1)b^{n-1}$ numbers with $n$ digits with the same probability. By Theorem~\ref{thm:sum}, $a_0,u_1,\dots,u_{n-1}$ are independent, $a_0$ is uniform on $\{1,\dots,b-1\}$ and each $u_i$ is uniform on $\{0,\dots,b-1\}$. By Lemma~\ref{lem:exact}(i), $a_i$ is a function of $a_{i-1}$ and $u_i$. For $1\le e\le b-1$ we list the pairs $(a,u)$ for which $a_{i-1}=a$, $u_i=u$ give $a_i=e$:
+\begin{equation}\label{eq:pairs}
+(e,\,0);\qquad(b-1-h,\ b-e+h)\ \text{ for }0\le h\le e-1;\qquad(j,\ e-j)\ \text{ for }1\le j\le e-1.
+\end{equation}
+These are the cases $c=0$, $1\le c\le a$ and $c>a$, with $c=b-u$ in the last two. There are $2e$ pairs, and summing over them we get
+\begin{equation}\label{eq:pairsums}
+\begin{gathered}
+\sum a=be,\qquad \sum u=(b-1)e,\\
+\sum au=e\Bigl((b-1)(b-e)+\tfrac16(e-1)(2e-1)\Bigr).
+\end{gathered}
+\end{equation}
+
+\begin{lemma}[\status{paper}]\label{lem:pi}
+For $1\le i\le n-1$ the digit $a_i$ takes the value $e$ with probability $\pi(e)=\dfrac{2e}{b(b-1)}$, $1\le e\le b-1$. Its mean is $\dfrac{2b-1}3$.
+\end{lemma}
+\begin{proof}
+For $i=1$ all $(b-1)b$ pairs $(a_0,u_1)$ have the same probability, and $2e$ of them give $a_1=e$. Let $i\ge2$, and suppose that the claim holds for $a_{i-1}$. This digit is a function of $a_0,u_1,\dots,u_{i-1}$ and therefore independent of $u_i$. So the pair $(a_{i-1},u_i)=(a,u)$ has probability $\pi(a)/b$, and by \eqref{eq:pairsums} $a_i=e$ has probability $\frac{2}{b(b-1)}\cdot\frac{be}{b}=\pi(e)$. The mean is $\frac2{b(b-1)}\sum_{e<b}e^2=\frac{2b-1}3$.
+\end{proof}
+
+\begin{theorem}[The mean; \status{paper}]\label{thm:mean}
+Let $b\ge2$. For $n\ge3$ the mean of $T$ over the numbers with $n$ digits is
+\[
+\frac{b-1}2\,n+\frac{7-2b}6 .
+\]
+For $n=2$ it is less than this by $\dfrac1{b(b-1)}$. In base ten it is $\frac92n-\frac{13}6$ for $n\ge3$.
+\end{theorem}
+\begin{proof}
+Let $n\ge2$. By \eqref{eq:sum} and Lemma~\ref{lem:pi} the mean of $\tau$ is
+\[
+1+(n-1)\frac{b-1}2+\frac{2b-1}3-\frac b2=\frac{b-1}2\,n+\frac{7-2b}6 .
+\]
+$T$ and $\tau$ differ only on $\Gamma=\{2,\dots,b\}$, where $\tau=1$ and $T=0$. For $n\ge3$ no number with $n$ digits lies in $\Gamma$; for $n=2$ only $b$ does, one of $b(b-1)$ numbers.
+\end{proof}
+
+\begin{theorem}[Variance and limit; \status{paper}]\label{thm:var}
+Let $b\ge2$.
+\begin{enumerate}[label=(\roman*)]
+\item For $n\ge3$ the variance of $T$ over the numbers with $n$ digits is
+\[
+\frac{(b^2-1)\,n-2b+1}{12}-\frac{(b+1)(b-2)(b-3)}{90\,b^{\,n-2}} .
+\]
+\item As $n\to\infty$, the distribution of $T$ on the numbers with $n$ digits, centred and scaled, tends to the standard normal distribution: for every real~$y$ the proportion of those $x$ with
+\[
+T(x)\le\frac{b-1}2\,n+y\sqrt{\frac{b^2-1}{12}\,n}
+\]
+tends to $\frac1{\sqrt{2\pi}}\int_{-\infty}^y \exp(-v^2/2)\,dv$.
+\end{enumerate}
+\end{theorem}
+
+The leading terms are those of the sum of $n$ independent random digits, which has mean $\frac{b-1}2n$ and variance $\frac{b^2-1}{12}n$.
+
+\begin{proof}
+(ii) By \eqref{eq:sum}, $T(x)$ differs from $u_1+\dots+u_{n-1}$ by at most $b$. The $u_i$ are independent and uniform on $\{0,\dots,b-1\}$, with mean $\frac{b-1}2$ and variance $\frac{b^2-1}{12}$. So the claim follows from the central limit theorem for independent, identically distributed summands with finite variance: a bounded difference vanishes after division by $\sqrt n$, and $(n-1)/n$ tends to~$1$.
+
+(i) For $n\ge3$ we have $T=\tau$ on the numbers with $n$ digits. We write $\Delta=(b+1)(b-2)$ and compute the variance of the right side of \eqref{eq:sum}. As $a_0$ and the $u_i$ are independent, it is
+\begin{equation}\label{eq:var}
+(n-1)\frac{b^2-1}{12}+\operatorname{Var}(a_0)+\operatorname{Var}(a_{n-1})-2\operatorname{Cov}(a_0,a_{n-1})+2\sum_{i=1}^{n-1}\operatorname{Cov}(u_i,a_{n-1}),
+\end{equation}
+and $\operatorname{Var}(a_0)=\frac{(b-1)^2-1}{12}=\frac{b(b-2)}{12}$.
+
+\emph{Moments of $\pi$.} From the formulas for $\sum_{e<b}e^k$ with $k\le5$, a digit $e$ with distribution $\pi$ has the moments
+\[
+\tfrac{2b-1}3,\qquad\tfrac{b(b-1)}2,\qquad\tfrac{(2b-1)(3b^2-3b-1)}{15},\qquad\tfrac{b(b-1)(2b^2-2b-1)}6
+\]
+of order $1,2,3,4$. Hence
+\begin{equation}\label{eq:moments}
+\operatorname{Var}(e)=\frac{\Delta}{18},\qquad\operatorname{Cov}(e,e^2)=\frac{(2b-1)\Delta}{30},\qquad\operatorname{Var}(e^2)=\frac{b(b-1)\Delta}{12}.
+\end{equation}
+
+\emph{Looking ahead.} For a function $h$ on $\{1,\dots,b-1\}$ let $(\Lambda h)(a)$ be the mean of $h(a_i)$ under the condition $a_{i-1}=a$. When $u_i$ runs through its $b$ values, $a_i$ is once $a$, then once each of $b-a,\dots,b-1$ and once each of $a+1,\dots,b-1$. With $q(a)=a(b-a)/b$ this gives, for $h(e)=e$,
+\[
+\frac1b\Bigl(a+\frac{a(2b-1-a)}2+\frac{b(b-1)-a(a+1)}2\Bigr)=q(a)+\frac{b-1}2 .
+\]
+For $h(e)=e^2$ let $H(y)=\sum_{0\le e<y}e^2=\frac16(2y^3-3y^2+y)$. The mean is
+\[
+\frac1b\bigl(a^2+H(b)-H(b-a)+H(b)-H(a+1)\bigr)=\frac1b\bigl(2H(b)-H(b-a)-H(a)\bigr)=\frac{H(b)}b+(b-1)\,q(a),
+\]
+because $H(a)+H(b-a)=H(b)-(b-1)\,a(b-a)$. As $q(e)=e-e^2/b$, it follows that
+\[
+\Lambda q=q+\frac{b-1}2-\frac{H(b)}{b^2}-\frac{b-1}b\,q=\frac qb+\text{const}.
+\]
+The digit $a_i$ is a function of $a_0,u_1,\dots,u_i$. So $u_{i+1},\dots,u_{n-1}$ are independent of $a_i$, and for $i\ge1$ also of the pair $(u_i,a_i)$. Hence for $0\le i\le n-2$ we get the mean of $a_{n-1}$ under the condition $a_i=a$ by applying $\Lambda$ to $h(e)=e$ in all $n-1-i$ times. It is
+\begin{equation}\label{eq:ahead}
+b^{-(n-2-i)}\,q(a)+\text{const},
+\end{equation}
+where the constant depends on $b$ and $n-i$, but not on~$a$.
+
+\emph{The covariances.} By \eqref{eq:ahead} with $i=0$, $\operatorname{Cov}(a_0,a_{n-1})=b^{-(n-2)}\operatorname{Cov}(a_0,q(a_0))$. This is $0$, because $a_0$ is uniform on $\{1,\dots,b-1\}$ and $q(b-a)=q(a)$.
+
+The digit $a_{n-1}$ is a function of $a_i,u_{i+1},\dots,u_{n-1}$. As $u_{i+1},\dots,u_{n-1}$ are independent of $(u_i,a_i)$, we may replace $a_{n-1}$ in $\operatorname{Cov}(u_i,a_{n-1})$ by \eqref{eq:ahead} with $a=a_i$, if $1\le i\le n-2$.
+
+For $i=1$ all pairs $(a_0,u_1)$ have the same probability. So by \eqref{eq:pairsums} the mean of $u_1$ under the condition $a_1=e$ is $(b-1)e/(2e)=\frac{b-1}2$ for every $e$. Hence $u_1$ has covariance $0$ with every function of $a_1$, and $\operatorname{Cov}(u_1,a_{n-1})=0$.
+
+For $i\ge2$ the pair $(a_{i-1},u_i)=(a,u)$ has probability $\pi(a)/b$, which is proportional to $a$. By \eqref{eq:pairsums} the mean of $u_i$ under the condition $a_i=e$ is
+\[
+\varphi(e)=\frac{\sum au}{\sum a}=\frac1b\Bigl((b-1)(b-e)+\frac{(e-1)(2e-1)}6\Bigr)=\frac{2e^2-(6b-3)e}{6b}+\text{const}.
+\]
+With \eqref{eq:moments}, where $e$ has the distribution $\pi$,
+\begin{align*}
+\operatorname{Cov}(u_i,a_i)&=\operatorname{Cov}(\varphi(e),e)=\frac{(2b-1)\Delta}{6b}\Bigl(\frac1{15}-\frac16\Bigr)=-\frac{(2b-1)\Delta}{60\,b},\\
+\operatorname{Cov}(u_i,a_i^2)&=\operatorname{Cov}(\varphi(e),e^2)=\frac{\Delta}{6b}\Bigl(\frac{b(b-1)}6-\frac{(2b-1)^2}{10}\Bigr),\\
+\operatorname{Cov}(u_i,q(a_i))&=\operatorname{Cov}(u_i,a_i)-\frac1b\operatorname{Cov}(u_i,a_i^2)=\frac{(b-1)(b-3)\Delta}{180\,b^2}.
+\end{align*}
+
+\emph{The sum.} The term $i=n-1\ge2$ in \eqref{eq:var} contributes the first of these covariances, and each $i$ with $2\le i\le n-2$ contributes the third one times $b^{-(n-2-i)}$. So
+\[
+2\sum_{i=1}^{n-1}\operatorname{Cov}(u_i,a_{n-1})=-\frac{(2b-1)\Delta}{30\,b}+\frac{(b-1)(b-3)\Delta}{90\,b^2}\cdot\frac{1-b^{-(n-3)}}{1-b^{-1}}
+=-\frac{\Delta}{18}-\frac{(b-3)\Delta}{90\,b^{\,n-2}} .
+\]
+Here $-\Delta/18$ cancels $\operatorname{Var}(a_{n-1})=\Delta/18$. What remains of \eqref{eq:var} is $(n-1)\frac{b^2-1}{12}+\frac{b(b-2)}{12}-\frac{(b-3)\Delta}{90\,b^{n-2}}$, which is the stated value.
+\end{proof}
+
+In base ten the variance is $\frac{33}4n-\frac{19}{12}-\frac{308}{45}\,10^{2-n}$ for $n\ge3$.
+
+% ==== end of the added part ====
+
+\section{Other added numbers}\label{sec:other}
+
+We return to words of fixed length and replace $1$ by an integer $t$: for the radices of Definition~\ref{def:words} let $f_t(x)=(R(x)+t)\bmod N$, so $f=f_1$.
+
+\begin{proposition}[\status{paper}]\label{prop:other}
+\begin{enumerate}[label=(\roman*)]
+\item For all radices and all $t$, the permutations $f_t$ and $f_{-t}$ have the same number of cycles of each length.
+\item If $b_0$ is even and $t$ is even, then $f_t$ is not a single cycle.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(i) Let $A_t(x)=(x+t)\bmod N$, so $f_t=A_tR$. Then $f_{-t}^{-1}=(A_{-t}R)^{-1}=RA_t=R\,f_t\,R^{-1}$. So $f_t$ is conjugate to the inverse of $f_{-t}$, and inverse and conjugate permutations have the same cycle lengths.
+
+(ii) A word is fixed by $R$ if its first $k+1$ digits are arbitrary and the others are their mirror images, so $R$ has $b_0P$ fixed points. The other words are exchanged in pairs, and the number of pairs is $\frac12(b_0P^2-b_0P)=b_0\cdot\frac{P(P-1)}2$, which is even. So $R$ is an even permutation. $A_t$ is the $t$-th power of $A_1$, and for even $t$ it is an even permutation as well. Hence $f_t$ is even. But $N$ is even, and a single cycle of even length $N$ is an odd permutation.
+\end{proof}
+
+So for even $b_0$ an odd $t$ is necessary. It is not sufficient:
+
+\begin{observation}[\status{computed}]\label{obs:other}
+Let $G(b,n)$ be the number of $t\in\{0,\dots,b^n-1\}$ for which $f_t$ is a single cycle on the words with $n$ digits in base~$b$. Then
+\begin{center}
+\begin{tabular}{lccccccccc}
+\toprule
+$(b,n)$&$(2,3)$&$(4,3)$&$(6,3)$&$(8,3)$&$(10,3)$&$(12,3)$&$(2,5)$&$(4,5)$&$(2,7)$\\
+$b^n$&8&64&216&512&1000&1728&32&1024&128\\
+\midrule
+$G(b,n)$&2&16&38&84&162&222&6&92&6\\
+\bottomrule
+\end{tabular}
+\end{center}
+For three decimal digits the first such $t$ are $1,7,17,37,39,41,43,49,59,67,71,81$.
+\end{observation}
+
+With leading zeros dropped, other added numbers can lead to more than one cycle:
+
+\begin{observation}[\status{computed}]\label{obs:four}
+In base ten, with leading zeros dropped, reversing and adding $4$ leads from each start $x\le1014$ to a cycle of length $54$, but from $x=1015$ to a cycle of length $90$.
+\end{observation}
+Both parts of Observation~\ref{obs:four} are recorded on the OEIS wiki page \cite{RADD}, the second also in A117807 \cite{A117807}. We only recomputed them.
+
+\section{What was computed, and how}\label{sec:computed}
+
+The program in Appendix~\ref{app:program} needs only Python~3 without additional packages. It ran in about two minutes, with Python~3.14. It uses integers only. It checks
+\begin{itemize}
+\item Theorems~\ref{thm:even} and~\ref{thm:odd} and Propositions~\ref{prop:zero} and~\ref{prop:mirror}, including the number of odd cycles and the total weight in \eqref{eq:claim}, and the full list of cycle lengths in Theorem~\ref{thm:lengths}, for all lists of radices with $N\le3000$, and for all $b\ge2$, $n\ge2$ with $b^n\le10^6$;
+\item Theorems~\ref{thm:reach}, \ref{thm:longest} and~\ref{thm:all} and Corollary~\ref{cor:records}: that all walks end in the cycle and all records of $T$ below the largest power $b^n\le10^6$, for $2\le b\le40$, all $x$ with $n\ge2$ digits and $T(x)=W(n)$ in the same range, and $T(p_n)=W(n)$ for $2\le b\le200$, $2\le n\le40$;
+\item Theorems~\ref{thm:mean} and~\ref{thm:var}(i), in exact integers, for $2\le b\le40$ and all $n\ge2$ (for the variance $n\ge3$) with $b^n\le10^6$, and Theorem~\ref{thm:sum} for all $x$ with at most $n$ digits, for the same $b$ and the largest $n$ with $b^n\le10^5$;
+\item Observation~\ref{obs:other} and Observation~\ref{obs:four}.
+\end{itemize}
+No difference was found. The limit in Theorem~\ref{thm:var}(ii) is not tested.
+
+\section{Related work}\label{sec:related}
+
+We searched the web, arXiv and the On-Line Encyclopedia of Integer Sequences (OEIS) in December 2026, with the words of the rule, with the terms \emph{bit reversal}, \emph{digit reversal}, \emph{odometer} and \emph{single cycle}, and with the numbers of cycles for small bases and lengths. We did not search textbooks or collections of contest problems, and we could not search all mailing-list archives.
+
+\paragraph{Leading zeros dropped.} The sequence A117230 \cite{A117230} is the walk from~$1$ in base ten. A118511 \cite{A118511} gives $T(m)$, $m\ge1$, for $b=10$, and A118510 \cite{A118510} its records $1,18,19,36,37,54,55,72,73$. Both entries, by N.~J.~A.~Sloane (2006), say that it is conjectured that the walk ``always reaches a cycle of length 9, as in A117230''. This is Theorem~\ref{thm:reach} for $b=10$. A118510 also says: ``The values of $m$ which take this many steps are 1, 11, 101, [\dots].'' By Theorem~\ref{thm:all} these are only the least such values; $19$ steps, for example, are taken by $45$ numbers with three digits, among them $101$, $111$ and $201$. The entry gives the formula of Corollary~\ref{cor:records} for $b=10$, signed by Klaus Brockhaus and dated 28~July 2006, without a proof or a reference to one. The OEIS wiki page \cite{RADD} on this family of sequences, which it attributes to Luc Stevens (2006), says for the added number $1$ that ``cycle length c is always 9'', also without proof. We did not find the statement for any other base. For Theorem~\ref{thm:all} we searched only the OEIS, by its numbers of starts in base ten. For Theorems~\ref{thm:sum}, \ref{thm:mean} and~\ref{thm:var} we searched the OEIS for the sums $614,10200,142500,1830000$ of $T$ over the numbers with $2,3,4,5$ decimal digits, and the web with the words of the rule together with \emph{average number of steps} and \emph{sum of digits}. We found nothing on them.
+
+\paragraph{Other added numbers.} For the added numbers $2$, $4$ and $16$ in base ten the collection \emph{Left to Solve} \cite{LTS} contains Lean proofs that every walk is bounded; it therefore meets some number twice and ends in some cycle. We read these proofs and did not run them. Their theorems do not say which cycle it is or how long the walk takes. For the added number~$1$ boundedness is immediate: for $n\ge1$ and $1\le x\le b^n$ we have $D(x)\le b^n$, since $D(b^n)=2$. So for~$1$ those results give nothing further, and what remains to be shown is which cycle is reached (Theorem~\ref{thm:reach}) and after how many steps at most (Theorem~\ref{thm:longest}). The proof for the added number~$2$, however, contains the map~$f$ of Section~\ref{sec:def}: while the outer digits of a number run through a fixed pattern, the middle part, a word with an odd number of decimal digits, makes two steps of $x\mapsto R(x)+1$ in each round of the pattern; its other steps there are plain reversals, which cancel in pairs. The main lemma of that proof, \texttt{pairs\_no\_mirror}, says that an even number of steps $x\mapsto R(x)+1$ does not lead from $x$ to $N-1-R(x)$. The middle part starts at $0$, and $N-1-R(0)=N-1$; so the first of the two steps never starts from $N-1$. When the second does, the walk leaves the pattern. The lemma is Proposition~\ref{cor:odd} for these words and without the step from $N-1$ to~$0$. We credit it to that proof, which was contributed by the GitHub user asher-lanzone and published on 29~November 2026. The argument is also the same as ours: the lemma \texttt{mirror\_edge} is the identity $CfC=f^{-1}$, the lemma \texttt{not\_self\_comp} says that $C$ has no fixed point (shown there with the sum of the digits), and \texttt{pairs\_no\_mirror} removes one step at each end of the walk with \texttt{mirror\_edge}, until no step is left and \texttt{not\_self\_comp} applies. Only the step from $N-1$ to~$0$ and the other radices with an even middle radix are added here. The number of cycles of~$f$ is not treated there. On 23~December 2026 we searched the issues and pull requests of the collection for A117230, A118510 and A118511 and looked for files with these names; we found no problem, proof or pull request about any of the three. In short, we found no earlier proof for the added number~$1$.
+
+\paragraph{Words of fixed length.} Apart from the use in \cite{LTS} just described, we did not find the map $f$ studied, and we found no earlier statement of Theorems~\ref{thm:even}, \ref{thm:odd} and~\ref{thm:lengths} and Propositions~\ref{prop:zero} and~\ref{prop:mirror}. For Proposition~\ref{prop:zero} we searched only the OEIS, for $19,199,1999$ and $3,7,15,31$ with the words of the rule. For Theorem~\ref{thm:lengths} we searched the OEIS for $180,189,199,378$ in several orders, and the web with the words \emph{digit reversal}, \emph{increment} and \emph{cycle lengths}. A near relative is the \emph{rotated odometer} of Bruin and Lukina \cite{BL1,BL2}: the adding machine composed with a permutation of finitely many intervals of equal length. We looked through these two papers and did not see the reversal of digits treated there.
+
+\section{Open questions}
+
+\begin{question}
+Let $b_0$ be even. For which $t$ is $f_t$ a single cycle? By Theorem~\ref{thm:even} $t=1$ always works, by Proposition~\ref{prop:other}(i) so does $t=-1$, and by Proposition~\ref{prop:other}(ii) $t$ must be odd.
+\end{question}
+\begin{question}
+Is there a simple formula for the number of $x$ with $n$ digits and $T(x)=t$? For $b=2$ and $n\ge3$ it is $\binom{n-1}{t-1}$. Theorem~\ref{thm:sum} and Lemma~\ref{lem:exact}(i) determine the distribution, but the term $a_{n-1}-a_0$ stands in the way of a closed formula. Theorem~\ref{thm:all} answers the question for the largest value of~$t$.
+\end{question}
+
+\begin{thebibliography}{99}\small
+\bibitem{A117230} OEIS Foundation, \emph{The On-Line Encyclopedia of Integer Sequences}, A117230, \url{https://oeis.org/A117230}, read December 2026.
+\bibitem{A117807} OEIS Foundation, \emph{The On-Line Encyclopedia of Integer Sequences}, A117807, \url{https://oeis.org/A117807}, read December 2026.
+\bibitem{A118510} OEIS Foundation, \emph{The On-Line Encyclopedia of Integer Sequences}, A118510, \url{https://oeis.org/A118510}, read December 2026.
+\bibitem{A118511} OEIS Foundation, \emph{The On-Line Encyclopedia of Integer Sequences}, A118511, \url{https://oeis.org/A118511}, read December 2026.
+\bibitem{BL1} H.~Bruin, O.~Lukina, Rotated odometers, arXiv:2101.00868.
+\bibitem{BL2} H.~Bruin, O.~Lukina, Rotated odometers and actions on rooted trees, arXiv:2104.05420.
+\bibitem{LTS} \emph{Left to Solve}, \url{https://github.com/lefttosolve2/open-math-agents}, proofs \texttt{oeis-a118514} (pull request 59554), \texttt{oeis-a117831} and \texttt{oeis-a119451}, read December 2026.
+\bibitem{RADD} N.~J.~A.~Sloane and others, \emph{Sequences of RADD type}, OEIS wiki, \url{https://oeis.org/wiki/Sequences_of_RADD_type}, read December 2026.
+\end{thebibliography}
+
+\appendix
+\section{The program}\label{app:program}
+\begin{lstlisting}[language=Python]
+# Python 3.  A failed check stops the program with an AssertionError.
+from collections import Counter
+from math import comb, isqrt
+
+def rev(x, radices):
+    # radices: a palindromic list, first digit first
+    r = 0
+    for q in radices:               # last digit of x first
+        x, d = divmod(x, q)
+        r = r * q + d
+    return r
+
+def loops(f, size):
+    # the cycles of a permutation f of 0..size-1
+    seen, out = bytearray(size), []
+    for start in range(size):
+        x, cycle = start, []
+        while not seen[x]:
+            seen[x] = 1
+            cycle.append(x)
+            x = f(x)
+        assert x == start or not cycle        # f is one-to-one
+        if cycle:
+            out.append(cycle)
+    return out
+
+def lengths(outer, b0):
+    # Theorem 4.7; outer = [B_k, ..., B_1], b0 odd
+    Q, P = 1, 1
+    for B in outer:
+        P *= B
+    found = Counter([(b0 + 1) * P - 1])
+    for B in outer:                                        # j = k, ..., 1
+        w, el = (B - 1) * Q, (b0 + 1) * P - B - 1
+        found[2 * el * Q] += w // 2
+        found[el * Q] += w % 2
+        P, Q = P // B, Q * B
+    return +found                                          # without zeros
+
+def check(outer, b0):
+    # Theorems 3.1, 4.1 and 4.7, Propositions 4.2 and 4.5
+    radices = list(outer) + [b0] + list(reversed(outer))
+    size, P = b0, 1
+    for B in outer:
+        size, P = size * B * B, P * B
+    cycles = loops(lambda x: (rev(x, radices) + 1) % size, size)
+    assert len(cycles) == (1 if b0 % 2 == 0 else P // 2 + 1)
+    if b0 % 2 == 1:
+        odd = [c for c in cycles if len(c) % 2]
+        assert 2 * len(cycles) - len(odd) == P             # total weight
+        assert len(odd) == (1 if P % 2 else 2) and 0 in odd[0]
+        assert len(odd[0]) == (b0 + 1) * P - 1             # Proposition 4.2
+        assert Counter(map(len, cycles)) == lengths(outer, b0)
+    for c in map(set, cycles):                             # mirror x -> -x
+        assert all(-x % size in c for x in c)
+    return len(cycles)
+
+def lists(limit):
+    # lists of radices >= 2 whose squares have a product <= limit
+    yield []
+    for B in range(2, isqrt(limit) + 1):
+        for rest in lists(limit // (B * B)):
+            yield [B] + rest
+
+# 1. Leading zeros kept: all mixed radices up to 3000 words, one base up to 10^6.
+count = 0
+for outer in lists(3000):
+    P = 1
+    for B in outer:
+        P *= B
+    for b0 in range(1, 3000 // (P * P) + 1):
+        check(outer, b0)
+        count += 1
+print(count, "lists of radices with at most 3000 words: all as proved")
+count = 0
+for b in range(2, 1001):
+    n = 2
+    while b ** n <= 10 ** 6:
+        check([b] * (n // 2), b if n % 2 else 1)
+        count += 1
+        n += 1
+print(count, "pairs (base, digits) with at most 10^6 words: all as proved")
+
+# 2. Leading zeros dropped: every start reaches 2; the exact longest walk.
+def D(x, b):
+    r = 0
+    while x:
+        x, d = divmod(x, b)
+        r = r * b + d
+    return r + 1
+
+def digit_sum(x, b):
+    return x % b + digit_sum(x // b, b) if x else 0
+
+def W(n, b):                                        # Theorem 5.4
+    return (b - 1) * n if n % 2 == 0 else (b - 1) * (n - 1) + 1
+
+def by_sum(x, b):                                   # Theorem 5.11
+    d = []
+    while x:
+        x, c = divmod(x, b)
+        d.insert(0, c)
+    key = [d[0]]                                    # a_0, u_1, ..., u_(n-1)
+    while len(d) > 1:
+        a, m, c = d[0], d[1:-1], d[-1]
+        key.append(-c % b)
+        if c:
+            if c <= a:
+                a, m = c + b - 1 - a, m[::-1]
+            else:
+                a = a + b - c
+            i = len(m) - 1                          # add 1 to the middle
+            while i >= 0 and m[i] == b - 1:
+                m[i], i = 0, i - 1
+            if i >= 0:
+                m[i] += 1
+        d = [a] + m
+    return 1 + sum(key[1:]) + d[0] - key[0], tuple(key)
+
+for b in range(2, 41):
+    T = {x: 0 for x in range(2, b + 1)}
+    n, most, records, counts = 1, 0, [], []
+    while b ** n <= 10 ** 6:
+        for x in range(b ** (n - 1), b ** n):
+            path = []
+            while x not in T:
+                path.append(x)
+                x = D(x, b)
+                assert len(path) <= 10 ** 4
+            for t, y in enumerate(reversed(path), T[x] + 1):
+                T[y] = t
+        for x in range(b ** (n - 1), b ** n):
+            if T[x] > most:
+                most = T[x]
+                records.append((x, most))
+        top = [x for x in range(b ** (n - 1), b ** n) if T[x] == most]
+        k = n // 2                                  # Theorem 5.9
+        if n % 2 == 0:
+            assert top == [b ** (n - 1) + 1]
+        elif n > 1:
+            assert len(top) == comb(b + k - 1, k + 1)
+            assert all(x % b ** k == 1 and digit_sum(x // b ** k, b) < b for x in top)
+        counts.append(len(top))
+        if n >= 2:                                  # Theorems 5.14 and 5.15
+            N, U = (b - 1) * b ** (n - 1), b ** (n - 2)
+            s1 = sum(T[x] for x in range(b ** (n - 1), b ** n))
+            s2 = sum(T[x] ** 2 for x in range(b ** (n - 1), b ** n))
+            assert 6 * (s1 + (n == 2)) == N * (3 * (b - 1) * n + 7 - 2 * b)
+            assert n == 2 or 180 * U * (N * s2 - s1 * s1) == N * N * (
+                15 * U * ((b * b - 1) * n - 2 * b + 1)
+                - 2 * (b + 1) * (b - 2) * (b - 3))
+        if b ** n <= 10 ** 5:
+            keys = set()
+            for x in range(b ** (n - 1), b ** n):
+                steps, key = by_sum(x, b)
+                assert steps == T[x] + (2 <= x <= b)
+                keys.add(key)
+            assert len(keys) == (b - 1) * b ** (n - 1)      # all different
+        n += 1
+    assert records == [(b ** (j - 1) + (j > 1), W(j, b)) for j in range(1, n)]
+    if b in (2, 3, 4, 10):
+        print("base", b, "records (start, steps):", records[:7])
+        print("  numbers with 1, 2, 3, ... digits that take most steps:", counts)
+
+for b in range(2, 201):                             # long starts, one by one
+    for n in range(2, 41):
+        x, t = b ** (n - 1) + 1, 0
+        while not 2 <= x <= b:
+            x, t = D(x, b), t + 1
+        assert t == W(n, b)
+
+# 3. Other added numbers.
+G = {(2, 3): 2, (4, 3): 16, (6, 3): 38, (8, 3): 84, (10, 3): 162, (12, 3): 222,
+     (2, 5): 6, (4, 5): 92, (2, 7): 6}               # Observation 6.2
+for b, n in G:
+    size = b ** n
+    good = [k for k in range(size)
+            if len(loops(lambda x: (rev(x, [b] * n) + k) % size, size)) == 1]
+    assert len(good) == G[b, n]
+    assert all(k % 2 == 1 and size - k in good for k in good)
+    assert b != 10 or good[:12] == [1, 7, 17, 37, 39, 41, 43, 49, 59, 67, 71, 81]
+    print("base %d, %d digits: %d of %d added numbers give one cycle"
+          % (b, n, len(good), size), good[:12])
+# Observation 6.3: adding 4 in base 10, leading zeros dropped.
+def cycle_length(x):
+    seen = {}
+    while x not in seen:
+        seen[x] = len(seen)
+        x = D(x, 10) + 3
+    return len(seen) - seen[x]
+assert all(cycle_length(x) == 54 for x in range(1, 1015)) and cycle_length(1015) == 90
+print("all checks passed")
+\end{lstlisting}
+
+\section{The Lean statements}\label{app:lean}
+
+The following is Lean~4 (version 4.37.1, core library only). Some comments are shortened. The table says which formal statement belongs to which statement of the text.
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+Text & Lean\\
+\midrule
+Theorem~\ref{thm:even} & \texttt{mixed\_radices}; for one base \texttt{odd\_length\_even\_base}\\
+Corollary~\ref{cor:iff} & (i) \texttt{mixed\_radices\_iff}, (ii) \texttt{single\_cycle\_iff}\\
+Theorem~\ref{thm:reach} & \texttt{zeros\_dropped}\\
+Theorem~\ref{thm:longest} & \texttt{longest\_walk}, with \texttt{enters\_unique}\\
+Corollary~\ref{cor:records} & in general not formalised; the proof in the text uses only \texttt{longest\_walk}.\\
+ & Base ten is formalised in the separate folder for the OEIS\\
+Others marked \status{paper} & not formalised\\
+\bottomrule
+\end{tabular}
+\end{center}
+The proofs use no axioms other than Lean's standard ones \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}. In Lean all numbers are natural numbers, \texttt{/} is division rounded down, \texttt{\%} is the remainder, and $u-v$ means $0$ if $u<v$. The list \texttt{bs} is $B_k,\dots,B_1$, from the outside in. \texttt{Enters b x t} says that $T(x)=t$; \texttt{longest b n} is $W(n)$ and \texttt{start b n} is $p_n$.
+
+\subsection{Definitions}
+\begin{leancode}
+/-- `f` applied `t` times. -/
+def iter {α : Type} (f : α → α) : Nat → α → α
+  | 0, x => x
+  | t+1, x => iter f t (f x)
+
+/-- `f` is one single cycle on `0, ..., N-1`: from any `x` one is back at `x` after `N`
+steps, and at each `y` at exactly one time `t < N`. -/
+def SingleCycle (N : Nat) (f : Nat → Nat) : Prop :=
+  ∀ x, x < N → iter f N x = x ∧
+    ∀ y, y < N → ∃ t, (t < N ∧ iter f t x = y) ∧ ∀ s, s < N ∧ iter f s x = y → s = t
+
+/-- The `n` digits of `x` in base `b`, written backwards. Leading zeros count as digits. -/
+def rev (b : Nat) : Nat → Nat → Nat
+  | 0, _ => 0
+  | n+1, x => (x % b) * b ^ n + rev b n (x / b)
+
+/-- How many words there are. `b0` is the radix of the middle digit. The list holds the radices of
+the outer digits, from the outside in; each is used twice, for the first and for the last digit. -/
+def size (b0 : Nat) : List Nat → Nat
+  | [] => b0
+  | B :: bs => B * size b0 bs * B
+
+/-- The word written backwards: the last digit `x % B` comes first, the middle word
+`x / B % M` is written backwards, and the first digit `x / B / M` comes last. -/
+def mrev (b0 : Nat) : List Nat → Nat → Nat
+  | [], x => x
+  | B :: bs, x =>
+    ((x % B) * size b0 bs + mrev b0 bs (x / B % size b0 bs)) * B + x / B / size b0 bs
+
+/-- The number of digits of `x` in base `b` (1 for `x < b`). -/
+def len (b x : Nat) : Nat := if h : 2 ≤ b ∧ b ≤ x then len b (x / b) + 1 else 1
+termination_by x
+decreasing_by exact Nat.div_lt_self (by omega) (by omega)
+
+/-- Write `x` backwards, with as many digits as it has, and add 1. -/
+def revAdd (b x : Nat) : Nat := rev b (len b x) x + 1
+
+/-- `x` is one of the numbers `2, ..., b` of the cycle. -/
+def OnCycle (b x : Nat) : Prop := 2 ≤ x ∧ x ≤ b
+
+/-- The walk from `x` meets the cycle after exactly `t` steps, and not before. -/
+def Enters (b x t : Nat) : Prop :=
+  OnCycle b (iter (revAdd b) t x) ∧ ∀ s, s < t → ¬ OnCycle b (iter (revAdd b) s x)
+
+/-- The length of the longest walk from a number with `n` digits. -/
+def longest (b n : Nat) : Nat := if n % 2 = 0 then (b - 1) * n else (b - 1) * (n - 1) + 1
+
+/-- The least start with that length: `1, 11, 101, 1001, ...` in base `b`. -/
+def start (b n : Nat) : Nat := if n = 1 then 1 else b ^ (n - 1) + 1
+\end{leancode}
+
+\subsection{Statements}
+\begin{leancode}
+/-- For an odd number `n` of digits in an even base `b`: one single cycle. -/
+theorem odd_length_even_base (b n : Nat) (hb : 0 < b) (he : b % 2 = 0) (hn : n % 2 = 1) :
+    SingleCycle (b ^ n) (fun x => (rev b n x + 1) % b ^ n)
+
+/-- The same for mixed radices that read the same from both ends, with `b0` even. -/
+theorem mixed_radices (b0 : Nat) (h0 : 0 < b0) (he : b0 % 2 = 0) (bs : List Nat)
+    (hbs : ∀ B ∈ bs, 0 < B) :
+    SingleCycle (size b0 bs) (fun x => (mrev b0 bs x + 1) % size b0 bs)
+
+/-- Only then: with at least one pair of outer digits, one single cycle needs `b0` even. -/
+theorem mixed_radices_iff (b0 : Nat) (h0 : 0 < b0) (bs : List Nat) (hne : bs ≠ [])
+    (hbs : ∀ B ∈ bs, 2 ≤ B) :
+    SingleCycle (size b0 bs) (fun x => (mrev b0 bs x + 1) % size b0 bs) ↔ b0 % 2 = 0
+
+/-- With at least two digits in one base there is one single cycle exactly when the number of
+digits is odd and the base is even. -/
+theorem single_cycle_iff (b n : Nat) (hb : 2 ≤ b) (hn : 2 ≤ n) :
+    SingleCycle (b ^ n) (fun x => (rev b n x + 1) % b ^ n) ↔ n % 2 = 1 ∧ b % 2 = 0
+
+/-- Leading zeros dropped: every start `x ≥ 1` reaches 2, and from 2 the walk runs
+`2, 3, ..., b` and then back to 2. -/
+theorem zeros_dropped (b : Nat) (hb : 2 ≤ b) :
+    (∀ x, 1 ≤ x → ∃ t, iter (revAdd b) t x = 2) ∧
+    (∀ j, j + 2 ≤ b → iter (revAdd b) j 2 = j + 2) ∧ iter (revAdd b) (b - 1) 2 = 2
+
+/-- A walk meets the cycle for the first time at one time only. -/
+theorem enters_unique (b x s t : Nat) (h : Enters b x s) (k : Enters b x t) : s = t
+
+/-- From every `x` with `1 ≤ x ≤ b ^ n` the walk meets the cycle after at most `longest b n`
+steps; from `start b n`, a number with `n` digits, after exactly so many; and from every smaller
+number after fewer. -/
+theorem longest_walk (b n : Nat) (hb : 2 ≤ b) (hn : 1 ≤ n) :
+    (∀ x, 1 ≤ x → x ≤ b ^ n → ∃ t, t ≤ longest b n ∧ Enters b x t) ∧
+    (b ^ (n - 1) ≤ start b n ∧ start b n < b ^ n ∧ Enters b (start b n) (longest b n)) ∧
+    (∀ x, 1 ≤ x → x < start b n → ∃ t, t < longest b n ∧ Enters b x t)
+\end{leancode}
+\end{document}

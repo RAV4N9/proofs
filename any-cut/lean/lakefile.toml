@@ -1,0 +1,5 @@
+name = "rolling"
+defaultTargets = ["Rolling"]
+
+[[lean_lib]]
+name = "Rolling"
