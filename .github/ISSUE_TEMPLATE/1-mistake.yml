@@ -1,0 +1,32 @@
+name: A mistake
+description: A step that does not follow, a wrong statement, a program that fails
+title: "Mistake: "
+body:
+  - type: dropdown
+    id: folder
+    attributes:
+      label: Which result?
+      options:
+        - dinner-table
+        - reverse-add-one
+        - twenty-two-flips
+        - cloths
+        - counting-deck
+        - any-cut
+        - "More than one, or the front page"
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where?
+      description: The file, and the sentence, theorem or line.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What goes wrong?
+      description: A small counterexample is perfect. For a program, its output.
+    validations:
+      required: true

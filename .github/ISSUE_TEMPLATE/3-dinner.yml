@@ -1,0 +1,26 @@
+name: A new dinner
+description: Seatings for an odd table where half of the people (rounded up) get up each time
+title: "Dinner for n = "
+body:
+  - type: input
+    id: people
+    attributes:
+      label: How many people?
+      placeholder: "19"
+    validations:
+      required: true
+  - type: textarea
+    id: seatings
+    attributes:
+      label: The seatings
+      description: One line for each course, the people from 0 to n - 1 in the order of the chairs.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How did you find it?
+      description: A program, an idea, a pattern. As short or as long as you like.
+    validations:
+      required: false

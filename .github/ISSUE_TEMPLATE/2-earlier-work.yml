@@ -1,0 +1,32 @@
+name: Somebody was first
+description: A paper, a post or a sequence that already has one of these results
+title: "Earlier work: "
+body:
+  - type: dropdown
+    id: folder
+    attributes:
+      label: Which result?
+      options:
+        - dinner-table
+        - reverse-add-one
+        - twenty-two-flips
+        - cloths
+        - counting-deck
+        - any-cut
+        - "More than one, or the front page"
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: The source
+      description: Title, author and year, or a link. A page number helps.
+    validations:
+      required: true
+  - type: textarea
+    id: covers
+    attributes:
+      label: What does it already show?
+      description: As far as you can tell.
+    validations:
+      required: false
