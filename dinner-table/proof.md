@@ -40,10 +40,12 @@ up for it, and four are enough. For every n >= 7 half of the people, rounded up,
 **Theorem 5 (thirty-one people).** With 31 people there is a dinner of 15 courses, the longest possible, in which
 only 16 = (n + 1)/2 people get up each time.
 
-**Open.** For which odd n is this possible? By computer (all possibilities), with (n + 1)/2 people on their feet the
-dinner has at most 1, 2, 3, 4 and 5 courses for n = 5, 7, 9, 11 and 13, always one less than the longest. For n =
-31, 35 and 39 nothing is missing. We don't know the first n where this happens, nor if it happens for all large odd
-n.
+**Seventeen people, and none before (by computer).** With (n + 1)/2 people on their feet the dinner has at most 1, 2, 3,
+4, 5 and 6 courses for n = 5, 7, 9, 11, 13 and 15, always one less than the longest. For n = 17 nothing is missing: there
+is a dinner of eight courses in which nine people get up each time. The same holds for n = 31, 35 and 39.
+
+**Open.** Is it possible for every odd n from 17 on? We don't know it for 19, 21, 23, 25, 27 and 29, nor if it happens for
+all large odd n.
 
 ## Proof of Theorem 1
 
@@ -228,8 +230,39 @@ these are the chairs 2 - 20t, 4 - 20t, and so on.) The other 16 get up, and fewe
 
 **How it was found.** By a program that looks only for dinners of this kind: two colours with (n - 1)/2 people each,
 a guest, and the same change each time. This needs (n - 1)/2 odd. For n = 7, 11, 15, 19, 23 and 27 it went through
-all possibilities and there is none of this kind. For n = 31, 35 and 39 there are some. Other kinds were not
-searched for n >= 15.
+all possibilities and there is none of this kind. For n = 31, 35 and 39 there are some. The dinner
+for 17 is of no such kind.
+
+## Seventeen people, and none before
+
+**What such a change looks like.** Let n = 2m + 1, and let only m + 1 people get up. Then m people stay, and no two of
+them sit side by side (Theorem 1). So they leave m gaps between them, with m + 1 chairs in all: one gap has two chairs,
+and all others have one. This leaves few ways to try, and a computer can go through all of them.
+
+**5 to 15 people: no.** `programs/gaps.cpp` tries every dinner with such changes, and `programs/cross.cpp` does it again in
+another way. They were written separately and count the same dinners. With the first course and the first gap fixed, 15
+people have
+
+    courses      2        3            4            5          6      7
+    dinners   1679  2986208    171428368    125777038    230148      0
+
+so there is none with seven courses, the longest possible. It takes about a minute. For up to 13 people
+`programs/dinner.py` and `programs/longest.cpp` had found the same from the rules alone.
+
+**17 people: yes.** Here is who sits on the chairs 0 to 16 in each course:
+
+    13  1 11 16 10  9 12  2  4  3 15  5  6  0  7 14  8
+    12  1 14 16 15  9 13  2  0  3  5 10  6 11  7  4  8
+     3  9 14 10 15 11 13 12  0  4  5 16  6  1  7  2  8
+     0  9  1 10  2 11  3 12  4 13  5 14  6 15  7 16  8
+     0 15  1 16  2 14  3 10  4  9  5  8  6 13  7 12 11
+     4 15 12 16  0 14 13 10  8  1  5  2  6  3  7  9 11
+     8 15 13 16  4 14 12 10  0  1  3  2  9  6  7  5 11
+    14 15  2  1  4  6 12  5  0 13  3 16  9  8  7 10 11
+
+Each line has every person once, any two neighbouring lines differ on nine chairs, and all 17 * 8 = 136 pairs of
+neighbours are different, so everybody has met everybody. `programs/table17.py` checks this. A program found it on 24
+December 2026. It started from the course in the middle and let chains of courses grow from there in both directions.
 
 ## What was checked, and what was known
 

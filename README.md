@@ -20,9 +20,9 @@ Cut a paper pyramid of four equal triangles open along any line that joins its f
 
 <a href="dinner-table/"><picture><source media="(prefers-color-scheme: dark)" srcset="pictures/dinner-table-dark.svg"><img src="pictures/dinner-table-light.svg" width="100%" alt="Left: twelve people at a round table; arrows show where seven of them go. Right: the next course, where everybody has two new neighbours"></picture></a>
 
-New neighbours for every course, and never the same one twice. How few people have to get up? At least half, every time; in the picture seven of twelve do. At odd tables with 5, 7, 9, 11 and 13 people, half of them (rounded up) is not enough for the longest dinner. With 31 people it is.
+New neighbours for every course, and never the same one twice. How few people have to get up? At least half, every time; in the picture seven of twelve do. At odd tables from 5 to 15 people, half of them (rounded up) is not enough for the longest dinner. With 17 people it is.
 
-**Checked in Lean**, but for the tables from 5 to 13: there a program tried every possibility. The question is older (a blog post of 2020 leaves it open), and so are parts of the answer. One part is still open.
+**Checked in Lean**, but for the odd tables from 5 to 17: there programs tried every possibility, and found the dinner for 17. The question is older (a blog post of 2020 leaves it open), and so are parts of the answer. One part is still open.
 
 ## [The deck that learns to count](counting-deck/)
 
