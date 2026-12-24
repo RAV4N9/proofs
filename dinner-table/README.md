@@ -18,23 +18,27 @@ At an odd table, can half of the people, rounded up, be enough for the longest d
 
 ## What was known
 
-The longest dinner, without counting who gets up, is old: Édouard Lucas asks for it in his *Récréations mathématiques*, with children who dance in a ring, and gives a zigzag by Walecki that solves it. We did not find the question of how few have to get up.
+The longest dinner, without counting who gets up, is old: Édouard Lucas asks for it in his *Récréations mathématiques*, with children who dance in a ring, and gives a zigzag by Walecki that solves it. In his rings of boys and girls who take turns, the boys stand still and the girls move on: that is our dinner with exactly half on their feet, for tables with 4, 8, 12, ... people.
+
+**Our question has been asked before.** [A blog post of 2020](https://ongspxm.gitlab.io/blog/2020/03/tickler-seating-arrangement/) wants as few people as possible to move in each turn, and leaves that "for another day". Papers on *labeled packings* ask something close: how many people can keep their chair for the whole dinner? One of them, [from 2013](https://ajc.maths.uq.edu.au/pdf/57/ajc_v57_p109.pdf), already has the reason why at least half must get up, and most of the second course. We did not find an answer for the longest dinner, nor the dinner for 31.
 
 ## What is checked
 
 - **In [Lean](lean/) and on [paper](proof.md):** at least half; the longest dinners with half and with one more; the second course; 31 people.
 - **By program, [table31.py](programs/table31.py):** 35 and 39 people.
-- **By program, which tried every possibility:** 5 to 13 people fall one course short.
+- **By program, which tried every possibility:** at the odd tables from 5 to 13 people, half of them (rounded up) is not enough for the longest dinner.
 
 [dinner.py](programs/dinner.py) and [longest.cpp](programs/longest.cpp) know only the rules of the dinner, not the proofs. [search31.cpp](programs/search31.cpp) found the dinner for 31.
 
 ## In the words of mathematics
 
-n people at a round table, seated again and again so that nobody has the same neighbour twice: these are edge-disjoint Hamiltonian cycles of the complete graph, and for an odd number of people the longest dinner is Walecki's Hamiltonian decomposition of it. The question here is how few vertices must change their place from one cycle to the next.
+n people at a round table, seated again and again so that nobody has the same neighbour twice: these are edge-disjoint Hamiltonian cycles of the complete graph, and for an odd number of people a longest dinner is a Hamiltonian decomposition of it. Walecki's is one, but not the one for 31 people. The question here is how few vertices must change their place from one cycle to the next.
 
 **References:**
 
-- É. Lucas, *Récréations mathématiques*, volume 2, second edition, 1896, "Les rondes enfantines" (with Walecki's zigzag).
+- É. Lucas, *Récréations mathématiques*, volume 2, second edition, 1896, "Les rondes enfantines" (with Walecki's zigzag) and "Les rondes alternées", pages 168–170.
+- E. Duchêne, H. Kheddouci, R. J. Nowakowski and M. A. Tahraoui, [Labeled packings of graphs](https://ajc.maths.uq.edu.au/pdf/57/ajc_v57_p109.pdf), *Australasian Journal of Combinatorics* 57 (2013), 109–126.
+- A. Joffard and H. Kheddouci, [Labeled packing of cycles and circuits](https://arxiv.org/abs/1805.06171), *Discussiones Mathematicae Graph Theory* 42 (2022), 443–469.
 - B. Alspach, The wonderful Walecki construction, *Bulletin of the Institute of Combinatorics and its Applications* 52 (2008), 7–20.
 - Relatives with other rules: the [Oberwolfach problem](https://en.wikipedia.org/wiki/Oberwolfach_problem) (several tables) and the [social golfer problem](https://en.wikipedia.org/wiki/Social_golfer_problem).
 

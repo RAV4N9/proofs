@@ -124,8 +124,8 @@ if __name__ == "__main__":
             c = longest(n, k)
             if n % 2 == 0:
                 assert c == (n // 4 if k == half else (n - 2) // 2)
-            elif k > half:
-                assert c == (n - 1) // 2
+            else:
+                assert c == (n - 1) // 2 - (k == half)
             print(f"  {n:2} {k:2} {c:2}", flush=True)
     for n in range(5, 61):
         c, up = play(n, with_host)

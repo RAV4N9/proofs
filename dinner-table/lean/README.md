@@ -28,7 +28,7 @@ A proof that Lean accepts still has to say the right thing. So read `Dinner/Defs
 
 Division is rounded down, so `n / 4` is floor(n/4) and `(n + 1) / 2` is half of n, rounded up. `half_reached`, `host_even` and `host_odd` have no lower bound for n, because none is needed: for very small n they speak of a dinner with one course or none, and say nothing about getting up.
 
-**What is not proved here.** The spoken rule for odd n (first the last two swap, then everybody goes back by two) is not stated; `host_odd` has only the length of the dinner and the number of people who get up. The remark why one more person changes so much, the open question for odd n, the dinners for 35 and 39 people, and what the program in `programs` found are not part of this either.
+**What is not proved here.** The spoken rule for odd n (first the last two swap, then everybody goes back by two) is not stated; `host_odd` has only the length of the dinner and the number of people who get up. The remark why one more person changes so much, the short proof for seven people, the open question for odd n, the dinners for 35 and 39 people, and what the program in `programs` found are not part of this either.
 
 **Axioms.** Lean's standard axioms (`propext`, `Classical.choice`, `Quot.sound`) and no others; `Axioms.lean` prints them at each build. There is no `sorry` and no `native_decide`.
 

@@ -234,16 +234,26 @@ searched for n >= 15.
 ## What was checked, and what was known
 
 The program `programs/dinner.py` works from the rules alone. It tries all ways to get up and sit down again for
-small tables (Theorem 1 and 4 for up to 12 people; the longest dinners, for each number of people on their feet, for
-up to 10, and with (n + 1)/2 for 11), and it plays the rules above for up to 60 people. Theorems 1 to 5 are also
-proved in Lean, in the folder `lean`, with the rule to say aloud for even n; the rule for odd n (with the swap) is
-proved only here. `programs/table31.py` plays the dinners for 31, 35 and 39 people and checks them from the rules
+small tables: for the second course up to 12 people, and for the longest dinner up to 10 people with half of them
+(rounded up) or one more on their feet, and 11 people with 6. It also plays the rules above for up to 60 people.
+Theorems 1 to 5 are also proved in Lean, in the folder `lean`, with the rule to say aloud for even n; the rule for odd
+n (with the swap) is proved only here. `programs/table31.py` plays the dinners for 31, 35 and 39 people and checks them from the rules
 alone, `programs/search31.cpp` found them, and `programs/longest.cpp` tried everything for 13 people.
 
 Known before: the longest dinner. É. Lucas asks for it with children who dance in a ring and hold hands, and nobody
 may have the same neighbour twice (Récréations mathématiques, volume 2, second edition 1896, "Les rondes
 enfantines", from page 162). He gives the zigzag of Walecki, a teacher in Paris, for odd numbers, and a similar one
-for even numbers, where everybody misses one other. He also has rings in which boys and girls take turns, so that
-each meets only the other kind; that n/4 rings are the most there is the same count as in our Theorem 2. He does not
-ask who can stay in place. We searched papers on such seatings, the OEIS and puzzle pages, and did not find the
-question of how few people have to get up.
+for even numbers, where everybody misses one other. He also has rings in which boys and girls take turns ("Les
+rondes alternées", pages 168 to 170). There the boys stay in place and the girls move on by four chairs: this is our
+rule of Theorem 2, for tables with 4, 8, 12, ... people, and he proves the count n/4 for such rings. He does not ask
+whether fewer could move. New in our Theorem 2 is only that with half of the people on their feet it must be like this.
+
+Known before, too: why at least half must get up. E. Duchêne, H. Kheddouci, R. J. Nowakowski and M. A. Tahraoui
+(Labeled packings of graphs, Australasian Journal of Combinatorics 57, 2013) ask how many people can keep their chairs
+for the whole dinner. Their Lemma 6 is the reason in our Theorem 1, and their seatings for two courses cover most of
+our Theorem 4. In a longest dinner at an odd table at most one person can keep the chair all evening, so their numbers
+say nothing about Theorems 3 and 5.
+
+The question how few people have to move each time is in a blog post of 12 March 2020 (ongspxm, "tickler - seating
+arrangement"), which leaves it open. We did not find an answer in papers, the OEIS or puzzle pages, but we have not
+seen all of the older papers.
