@@ -30,6 +30,7 @@ run python3 counting-deck/programs/counting-deck-program.py
 run python3 twenty-two-flips/programs/twenty-two-flips-program.py
 run python3 dinner-table/programs/dinner.py
 run python3 dinner-table/programs/table31.py
+run python3 dinner-table/programs/seven.py
 compile twenty-two-flips/programs/map_walks.cpp
 run "$work/map_walks" 3 22
 compile dinner-table/programs/longest.cpp

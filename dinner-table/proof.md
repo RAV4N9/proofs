@@ -141,6 +141,25 @@ enough). Then all who got up go back by two free chairs. (Chair 2m - 1 to 2m - 2
 of their own. In the rule for even n each time one person (on chair 2) goes from the even chairs to the odd ones,
 and one (on chair 2m - 1) the other way. So the camps mix.
 
+## Seven people: why it stops at two
+
+For seven people the longest dinner has three courses (Theorem 3), but not if four people get up. For this there is a
+short reason:
+
+**If only four of seven people get up between two courses, there is no third course,** neither before nor after these
+two, whoever gets up for it.
+
+Proof. Three people keep their chairs. No two of them sit side by side, because they would be neighbours again. So in
+both courses all their neighbours are among the four who get up. Each of the three has two neighbours in each course,
+all different, so after the two courses each of them has sat next to all four. In any other course each of the three
+could sit only next to the other two. Then these three would be a closed ring of their own, but a course is one ring of
+seven. QED
+
+So in a dinner of three courses at least five people get up each time, and by Theorem 3 five are enough. The program
+`programs/seven.py` finds the same by trying all seatings. This proof is only on paper, not in Lean. It does not work
+for 9 people or more: there those who stay have still not met some of the others after two courses. For 9, 11 and 13 we
+only know the computer's answer.
+
 ## Proof of Theorem 4
 
 For n = 3 all are neighbours of all, and for n = 4 everybody has only one person who is not yet a neighbour. So

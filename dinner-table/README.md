@@ -10,7 +10,7 @@ Friends sit at a round table and have a dinner of several courses. Between two c
 
 ## The pattern that breaks at 31
 
-At an odd table, can half of the people, rounded up, be enough for the longest dinner? A computer tried everything for 5, 7, 9, 11 and 13 people. Each time the answer is no, and the dinner is one course short.
+At an odd table, can half of the people, rounded up, be enough for the longest dinner? A computer tried everything for 5, 7, 9, 11 and 13 people. Each time the answer is no, and the dinner is one course short. For seven people there is [a short reason](proof.md#seven-people-why-it-stops-at-two); for 9, 11 and 13 we know none.
 
 **With 31 people it is possible:** 15 courses, 16 people on their feet each time, and in the end everybody has sat next to everybody. We also found such dinners for 35 and 39 people.
 
