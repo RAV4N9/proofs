@@ -1,6 +1,8 @@
 # The dinner table
 
-Friends sit at a round table and have a dinner of several courses. Between two courses some of them get up and change chairs. **Nobody may ever have the same neighbour twice.** How few people have to get up, and how long can the dinner last?
+<picture><source media="(prefers-color-scheme: dark)" srcset="../pictures/dinner-table-dark.svg"><img src="../pictures/dinner-table-light.svg" width="100%" alt="Left: twelve people at a round table; arrows show where seven of them go. Right: the next course, where everybody has two new neighbours"></picture>
+
+Friends sit at a round table and have a dinner of several courses. Between two courses some of them get up and change chairs. **Nobody may ever have the same neighbour twice.** How few people have to get up, and how long can the dinner last? In the picture seven of twelve change chairs.
 
 - **At least half must get up each time.** If two neighbours both stayed, they would be neighbours again.
 - **With exactly half, at an even table, it is a short dinner:** n/4 courses at most, rounded down. Every second person moves four chairs on, always the same ones.
@@ -20,10 +22,12 @@ The longest dinner, without counting who gets up, is old: Édouard Lucas asks fo
 
 ## What is checked
 
-| | |
-| --- | --- |
-| At least half; the longest dinners with half and with one more; the second course; 31 people | [Lean](lean/) and [paper](proof.md) |
-| 35 and 39 people | program [table31.py](programs/table31.py) |
-| 5 to 13 people fall one course short | every possibility tried by program |
+- **In [Lean](lean/) and on [paper](proof.md):** at least half; the longest dinners with half and with one more; the second course; 31 people.
+- **By program, [table31.py](programs/table31.py):** 35 and 39 people.
+- **By program, which tried every possibility:** 5 to 13 people fall one course short.
 
 [dinner.py](programs/dinner.py) and [longest.cpp](programs/longest.cpp) know only the rules of the dinner, not the proofs. [search31.cpp](programs/search31.cpp) found the dinner for 31.
+
+---
+
+One of six [small proofs](../README.md). AI agents made this folder, and no mathematician has read it: [how far can you trust it?](../README.md#how-far-can-you-trust-it)

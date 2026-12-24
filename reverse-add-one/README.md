@@ -1,5 +1,7 @@
 # Reverse, add 1
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="../pictures/reverse-add-one-dark.svg"><img src="../pictures/reverse-add-one-light.svg" width="100%" alt="407 backwards is 704, plus 1 is 705; then 508, 806, 609 and so on. Beside it a ring of all 1000 numbers, each joined to the next by a line"></picture>
+
 Take a three-digit number, zeros in front included. Write it backwards and add 1. Do it again and again; after 999 comes 000.
 
     407 → 705 → 508 → 806 → 609 → ...
@@ -18,9 +20,11 @@ The encyclopedia of integer sequences lists the circle as a conjecture ([A118510
 
 ## What is checked
 
-| | |
-| --- | --- |
-| When one loop visits every number, in every base; the circle; the longest way | [Lean](lean/) and [paper](reverse-add-one.pdf) |
-| The lengths of all loops, the average way | [paper](reverse-add-one.pdf) |
+- **In [Lean](lean/) and on [paper](reverse-add-one.pdf):** when one loop visits every number, in every base; the circle; the longest way.
+- **On [paper](reverse-add-one.pdf):** the lengths of all loops, the average way.
 
 The [program](programs/reverse_add_one.py) tries the claims on millions of numbers.
+
+---
+
+One of six [small proofs](../README.md). AI agents made this folder, and no mathematician has read it: [how far can you trust it?](../README.md#how-far-can-you-trust-it)

@@ -1,6 +1,8 @@
 # Cloths that hang together
 
-Lay some threads side by side and others across them. At every crossing one of the two lies on top. If some of the threads lie on top of all the others wherever they cross, you can lift them off, and it was never one cloth. Otherwise it **hangs together**.
+<picture><source media="(prefers-color-scheme: dark)" srcset="../pictures/cloths-dark.svg"><img src="../pictures/cloths-light.svg" width="100%" alt="Left: a woven cloth of ten threads. Right: the same threads in the same order, but four of them have been lifted off in one piece"></picture>
+
+Lay some threads side by side and others across them. At every crossing one of the two lies on top. If some of the threads lie on top of all the others wherever they cross, you can lift them off, and it was never one cloth. Otherwise it **hangs together**. The one in the picture does not: four of its ten threads lift off.
 
 - **How many do?** With four threads each way there are 65,536 cloths, and 22,730 of them hang together. A simple rule gives the number for every size.
 - **Which crossings can it not do without?** Swap the two threads at one crossing, and the cloth may fall apart. Mark all crossings like that and join them along the threads. With at least three threads each way **the marks never close a loop**. So a cloth with m and n threads has at most m + n − 1 of them.
@@ -13,11 +15,13 @@ The question itself, a test for one cloth (Clapham, 1980), a formula for the cou
 
 ## What is checked
 
-| | |
-| --- | --- |
-| The rule for the count, the marks without a loop, the prime numbers | [Lean](lean/) and [paper](cloths.pdf) |
-| Random cloths, the best number of threads, endless cloths | [paper](cloths.pdf), one step with a finite exact computation |
+- **In [Lean](lean/) and on [paper](cloths.pdf):** the rule for the count, the marks without a loop, the prime numbers.
+- **On [paper](cloths.pdf), one step with a finite exact computation:** random cloths, the best number of threads, endless cloths.
 
 **Open:** whether these primes are all that a whole row has in common. It is true for m up to 5999, by computer.
 
 The [programs](programs/) count cloths without using the proofs.
+
+---
+
+One of six [small proofs](../README.md). AI agents made this folder, and no mathematician has read it: [how far can you trust it?](../README.md#how-far-can-you-trust-it)
