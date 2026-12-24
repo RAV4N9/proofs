@@ -28,6 +28,16 @@ The longest dinner, without counting who gets up, is old: Édouard Lucas asks fo
 
 [dinner.py](programs/dinner.py) and [longest.cpp](programs/longest.cpp) know only the rules of the dinner, not the proofs. [search31.cpp](programs/search31.cpp) found the dinner for 31.
 
+## In the words of mathematics
+
+n people at a round table, seated again and again so that nobody has the same neighbour twice: these are edge-disjoint Hamiltonian cycles of the complete graph, and for an odd number of people the longest dinner is Walecki's Hamiltonian decomposition of it. The question here is how few vertices must change their place from one cycle to the next.
+
+**References:**
+
+- É. Lucas, *Récréations mathématiques*, volume 2, second edition, 1896, "Les rondes enfantines" (with Walecki's zigzag).
+- B. Alspach, The wonderful Walecki construction, *Bulletin of the Institute of Combinatorics and its Applications* 52 (2008), 7–20.
+- Relatives with other rules: the [Oberwolfach problem](https://en.wikipedia.org/wiki/Oberwolfach_problem) (several tables) and the [social golfer problem](https://en.wikipedia.org/wiki/Social_golfer_problem).
+
 ---
 
 One of six [small proofs](../README.md). AI agents made this folder, and no mathematician has read it: [how far can you trust it?](../README.md#how-far-can-you-trust-it)

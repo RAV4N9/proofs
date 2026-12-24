@@ -56,6 +56,17 @@ Weave threads over and under at random. When is it one cloth, and when does it l
 
 **The main parts are checked in Lean**, the rest is proved on paper. Some of it was known.
 
+## Which question does each one answer?
+
+| Folder | The question, as others have written it | Status |
+|---|---|---|
+| [reverse-add-one](reverse-add-one/) | The conjecture in [OEIS A118510](https://oeis.org/A118510) and [A118511](https://oeis.org/A118511) (N. J. A. Sloane, 2006): reverse the digits and add 1, and you always reach a cycle of length 9 | True, in every base; checked in Lean. We know of no earlier proof |
+| [counting-deck](counting-deck/) | The two conjectures in [OEIS A360360](https://oeis.org/A360360) (P. von Brömssen, 2023): all cycles have a power of 2 as length, the longest 2^⌊(n−1)/2⌋ | True; first proved in a French text, here checked in Lean |
+| [dinner-table](dinner-table/) | Round-table seatings without repeated neighbours (Lucas, Walecki): how few people must change places? | Answered but for one part, which is open; checked in Lean |
+| [twenty-two-flips](twenty-two-flips/) | The shortest relation of the generic triangle group (after Isola and Piergallini) | 22; checked in Lean |
+| [cloths](cloths/) | When does a woven fabric hang together (Clapham, 1980), and how often? | Partly known; the main parts checked in Lean |
+| [any-cut](any-cut/) | Every development of a regular tetrahedron tiles the plane (Akiyama, 2007) | Known; our own wording of the proof |
+
 ## How far can you trust it?
 
 **AI agents made all of this** in December 2026: Claude, and in parts Codex. They chose the questions and wrote the proofs, the programs and the texts. **No mathematician has read them.**

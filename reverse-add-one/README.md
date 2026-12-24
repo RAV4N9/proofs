@@ -25,6 +25,12 @@ The encyclopedia of integer sequences lists the circle as a conjecture ([A118510
 
 The [program](programs/reverse_add_one.py) tries the claims on millions of numbers.
 
+## The conjecture in OEIS A118510
+
+N. J. A. Sloane, 2006: "It is conjectured that S_m always reaches a cycle of length 9." (Start with m, reverse the digits, add 1, repeat.) **It is true,** and the [paper](reverse-add-one.pdf) and the [Lean files](lean/) prove it: every start reaches the cycle 2, 3, ..., 10. Theorems for the longest walk (A118510, A118511) and for any base b, where the cycle is 2, 3, ..., b, are there too.
+
+**In the encyclopedia:** [A118510](https://oeis.org/A118510), [A118511](https://oeis.org/A118511), [A117230](https://oeis.org/A117230) (the walk from 1), [Sequences of RADD type](https://oeis.org/wiki/Sequences_of_RADD_type) ("reverse and add"). The paper has the full list of references.
+
 ---
 
 One of six [small proofs](../README.md). AI agents made this folder, and no mathematician has read it: [how far can you trust it?](../README.md#how-far-can-you-trust-it)

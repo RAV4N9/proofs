@@ -26,6 +26,12 @@ The theorem is **Jin Akiyama's** (2007). Only the wording of the proof, the Lean
 
 The program opens many different cuts on fine grids and checks each piece without using the proof.
 
+## In the words of mathematics
+
+Every development of a regular tetrahedron, along any cut, tiles the plane; the same holds for every tetrahedron with four equal faces (a disphenoid). Akiyama calls such a solid a tile-maker.
+
+**Reference:** J. Akiyama, Tile-makers and semi-tile-makers, *American Mathematical Monthly* 114 (2007), 602–609.
+
 ---
 
 One of six [small proofs](../README.md). AI agents made this folder, and no mathematician has read it: [how far can you trust it?](../README.md#how-far-can-you-trust-it)

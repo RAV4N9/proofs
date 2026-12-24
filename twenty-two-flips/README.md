@@ -24,6 +24,12 @@ Much of the argument. Isola and Piergallini wrote down a list of 22 flips of thi
 
 [map_walks.cpp](programs/map_walks.cpp) finds the numbers in a second way, with no triangles in it at all.
 
+## In the words of mathematics
+
+The shortest non-empty word in the three reflections in the sides of a triangle that is the identity for every triangle: a shortest relation of the generic triangle group. It has length 22.
+
+**References:** S. Isola, R. Piergallini, On the generic triangle group and the free metabelian group of rank 2, *Bulletin of the Belgian Mathematical Society Simon Stevin* 25 (2018), 653–676, [arXiv:1405.1881](https://arxiv.org/abs/1405.1881). The [paper](twenty-two-flips.pdf) has the others.
+
 ---
 
 One of six [small proofs](../README.md). AI agents made this folder, and no mathematician has read it: [how far can you trust it?](../README.md#how-far-can-you-trust-it)

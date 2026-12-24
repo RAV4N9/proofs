@@ -25,6 +25,12 @@ New, as far as we could find: the list of all loops with the exact conditions, b
 
 The [program](programs/counting-deck-program.py) moves every deck of up to 11 cards and 20,000 larger ones, and compares.
 
+## The conjectures in OEIS A360360
+
+P. von Brömssen's conjectures of 2023 in [A360360](https://oeis.org/A360360) are **true**: the length of every cycle is a power of 2, and the longest one for n cards has 2^⌊(n−1)/2⌋ moves (n ≠ 2). The proof here is checked in [Lean](lean/); the first proof is the French text above.
+
+**Related:** [A360361](https://oeis.org/A360361), [A360362](https://oeis.org/A360362), [A374760](https://oeis.org/A374760); Bulgarian solitaire and self-organizing lists. The [paper](counting-deck.pdf) has the full list of references.
+
 ---
 
 One of six [small proofs](../README.md). AI agents made this folder, and no mathematician has read it: [how far can you trust it?](../README.md#how-far-can-you-trust-it)

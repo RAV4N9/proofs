@@ -22,6 +22,12 @@ The question itself, a test for one cloth (Clapham, 1980), a formula for the cou
 
 The [programs](programs/) count cloths without using the proofs.
 
+## In the words of mathematics
+
+When does a woven fabric hang together? The fabrics are the strongly connected orientations of the complete bipartite graph K(m, n). A weaker condition, that no single thread lies loose, is counted in [A283624](https://oeis.org/A283624) and [A283654](https://oeis.org/A283654); the numbers here are smaller.
+
+**References:** C. R. J. Clapham, When a fabric hangs together, *Bulletin of the London Mathematical Society* 12 (1980), 161–164. B. Grünbaum, G. C. Shephard, Satins and twills: an introduction to the geometry of fabrics, *Mathematics Magazine* 53 (1980), 139–161. The [paper](cloths.pdf) has the others.
+
 ---
 
 One of six [small proofs](../README.md). AI agents made this folder, and no mathematician has read it: [how far can you trust it?](../README.md#how-far-can-you-trust-it)
