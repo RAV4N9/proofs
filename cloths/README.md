@@ -30,4 +30,4 @@ When does a woven fabric hang together? The fabrics are the strongly connected o
 
 ---
 
-One of six [small proofs](../README.md). AI agents made this folder, and no mathematician has read it: [how far can you trust it?](../README.md#how-far-can-you-trust-it)
+One of six [small proofs](../README.md). No mathematician has read it yet: [how far can you trust it?](../README.md#how-far-can-you-trust-it)

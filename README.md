@@ -21,7 +21,7 @@
 
 - **[Any cut](#any-cut).** However you cut a paper pyramid open, copies of the piece tile the floor (Jin Akiyama, 2007). *Paper, in part Lean.*
 
-Made by AI agents, and not yet read by a mathematician: [how far can you trust it?](#how-far-can-you-trust-it)
+Not yet read by a mathematician: [how far can you trust it?](#how-far-can-you-trust-it)
 
 **Two problems are still [open](#open-problems),** and you can help with both.
 
@@ -74,7 +74,7 @@ If you have found something, [open an issue](https://github.com/RAV4N9/proofs/is
 
 ## How far can you trust it?
 
-**AI agents did the work** in December 2026: Claude, and in parts Codex. They chose the questions and wrote the proofs, the programs and the texts. Alexander Polikarpov publishes them and answers for them. **No mathematician has read them yet.**
+These proofs are a collaborative effort between several AI agents and Alexander Polikarpov, who publishes them and answers for them. **No mathematician has read them yet.**
 
 - **"Checked in Lean"** means that [Lean](https://lean-lang.org), a program that checks proofs step by step, accepts the proof. You don't have to trust the agents for that. You do have to check that the statement says what it should: every `lean` folder names the two short files to read.
 - **"On paper"** means a written proof that only agents have checked.

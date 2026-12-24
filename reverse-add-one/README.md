@@ -33,4 +33,4 @@ N. J. A. Sloane, 2006: "It is conjectured that S_m always reaches a cycle of len
 
 ---
 
-One of six [small proofs](../README.md). AI agents made this folder, and no mathematician has read it: [how far can you trust it?](../README.md#how-far-can-you-trust-it)
+One of six [small proofs](../README.md). No mathematician has read it yet: [how far can you trust it?](../README.md#how-far-can-you-trust-it)
